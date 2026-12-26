@@ -203,7 +203,7 @@ class Tolk:
             kurs = m
             varsler.append("Bruker siste sluttkurs. Skriv faktisk kurs hvis den var en annen")
         elif m and abs(kurs / m - 1) > 0.1:
-            varsler.append(f"Kursen avviker {abs(kurs / m - 1):.0%} fra sluttkursen {m:g}".replace(".", ","))
+            varsler.append(f"Kursen avviker {abs(kurs / m - 1):.0%} fra sluttkursen {m:g}".replace(".", ",").replace("%", " %"))
         if antall <= 0 or kurs <= 0:
             raise Feil("Antall og kurs må være større enn null")
         sum_ = antall * kurs
@@ -212,7 +212,7 @@ class Tolk:
             varsler.append("Selskapet er trolig registrert utenfor EØS og passer da ikke på aksjesparekonto"
                            if self.instr[t]["ask"] == 0 else "Sjekk at aksjen kan ligge på aksjesparekonto")
         if geb / sum_ > 0.01:
-            varsler.append(f"Kurtasjen er {geb / sum_:.1%} av handelen".replace(".", ","))
+            varsler.append(f"Kurtasjen er {geb / sum_:.1%} av handelen".replace(".", ",").replace("%", " %"))
         belop = sum_ + geb if typ == "KJOP" else sum_ - geb
         if belop <= 0:
             raise Feil("Kurtasjen er større enn salgssummen")

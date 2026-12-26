@@ -12,7 +12,7 @@ PASSORD, VERT = "et langt passord 123", "min.example.com"
 
 
 class Sky(test_app.Server):
-    test_hele_flyten = test_avviser_andre_nettsider = None
+    test_hele_flyten = test_bokfor_alle_utbytter = test_avviser_andre_nettsider = None
 
     def setUp(self):
         super().setUp()

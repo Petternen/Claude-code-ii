@@ -14,12 +14,10 @@
     <button data-vis="ordre"><kbd>6</kbd> Ordre</button>
     <button data-vis="meldinger"><kbd>7</kbd> <span class="lang">Meldinger</span><span class="kort">Nyheter</span></button>
   </nav>
-  <span id="demo" hidden>Eksempeldata</span>
-  <span id="status" role="status"></span>
   <button id="hjelpknapp"><kbd>?</kbd> Taster</button>
 </header>
 <section id="linje">
-  <label for="kommando">Registrer</label>
+  <div class="topp"><label for="kommando">Registrer</label><span id="demo" hidden>Eksempeldata</span><span id="status" role="status"></span></div>
   <div id="hurtig"><button data-skriv="k ">Kjøp</button><button data-skriv="s ">Selg</button><button data-skriv="innskudd ">Innskudd</button><button data-skriv="avstem ">Avstem</button><button id="angreknapp">Angre</button></div>
   <textarea id="kommando" enterkeyhint="done" autocapitalize="off" rows="1" spellcheck="false" autocomplete="off" placeholder="k EQNR 12000kr"></textarea>
   <div id="forhand" aria-live="polite"></div><button id="lagreknapp" hidden>Lagre</button>
@@ -46,4 +44,7 @@
   <section id="meldinger" hidden></section>
 </main>
 <dialog id="hjelp"><h2>Taster</h2><dl id="taster"></dl><h2>Skrivemåter</h2><dl id="skriv"></dl><form method="dialog"><button><kbd>Esc</kbd> Lukk</button></form></dialog>
+<dialog id="samlet"><h2>Bokfør alle utbytter</h2><div id="samletliste"></div>
+  <p class="sub">Beløpene er regnet ut fra antall aksjer før ex-dato, og datoen er anslått. Sjekk mot kontoen før du bokfører.</p>
+  <form method="dialog" class="knapper"><button class="ramme hoved" value="ja" autofocus><kbd>Enter</kbd> Bokfør alle</button><button class="ramme" value=""><kbd>Esc</kbd> Avbryt</button></form></dialog>
 <script src="/app.js"></script></body></html>
