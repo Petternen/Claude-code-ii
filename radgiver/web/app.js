@@ -171,7 +171,7 @@ function tegnOrdre() {
   document.querySelector("article.valgt")?.scrollIntoView({block: "nearest"});
 }
 
-const synlige = () => (M?.meldinger ?? []).filter(m => alleM || m.min).slice(0, 150);
+const synlige = () => (M?.meldinger ?? []).filter(m => alleM || m.min);
 const RETNING = {positiv: ["▲", "pos"], negativ: ["▼", "neg"], "nøytral": ["●", ""], uklar: ["?", ""]};
 function tegnMeldinger() {
   const b = $("meldinger");
@@ -230,7 +230,8 @@ function tegnRapport() {
 }
 function skriv(t) { const k = $("kommando"); k.value = t; k.focus(); k.setSelectionRange(t.length, t.length); tolk(); }
 const kjop = r => skriv(`k ${r.ticker} `);
-const HINT = matchMedia("(pointer:coarse)").matches ? "Trykk Kjøp eller Selg, eller skriv" : "K kjøp, S selg, eller lim inn flere linjer. ? viser alt";
+const TOUCH = matchMedia("(pointer:coarse)").matches, LAGRE = TOUCH ? "Trykk Lagre" : "Enter lagrer";
+const HINT = TOUCH ? "Trykk Kjøp eller Selg, eller skriv" : "K kjøp, S selg, eller lim inn flere linjer. ? viser alt";
 function vink(t, k = "hint") { $("lagreknapp").hidden = !(rader || melding?.lagres); $("forhand").replaceChildren(el("span", {class: k}, t)); }
 function tolk() {
   clearTimeout(tolkTid); rader = melding = null;
@@ -241,11 +242,11 @@ function tolk() {
     try {
       const r = await api("tolk", {tekst});
       if (nr !== tolkNr) return;
-      if (r.melding) { melding = {tekst, ...r}; return vink(r.melding + (r.lagres ? ". Enter lagrer" : ""), ""); }
+      if (r.melding) { melding = {tekst, ...r}; return vink(r.melding + (r.lagres ? ". " + LAGRE : ""), ""); }
       rader = r.rader;
       $("forhand").replaceChildren(...rader.slice(0, 12).flatMap(x => [el("div", {}, `${TYPE[x.type]} ` + (x.antall ? `${nf(x.antall)} ${x.ticker} à ${nf(x.kurs, 2)}, kurtasje ${nf(x.kurtasje, 2)}, ${x.type === "KJOP" ? "betaler" : "mottar"} ${nf(x.belop, 2)} kr` : `${x.ticker || ""} ${nf(x.belop, 2)} kr`) + `, ${dag(x.dato)}`),
         ...x.varsler.map(v => el("div", {class: "varsel"}, "⚠ " + v))]), rader.length > 12 ? el("div", {}, `… og ${rader.length - 12} til`) : "",
-        el("div", {class: "hint"}, `Kontanter etterpå: ${nf(r.kontanter_etter, 2)} kr. Enter lagrer`));
+        el("div", {class: "hint"}, `Kontanter etterpå: ${nf(r.kontanter_etter, 2)} kr. ${LAGRE}`));
       $("lagreknapp").hidden = false;
     } catch (e) { if (nr === tolkNr) vink(e.message, "feil"); }
   }, 120);
@@ -255,7 +256,7 @@ async function gjor(f, ok) {
 }
 async function lagre() {
   if (melding?.lagres) { const t = melding.tekst; melding = null; $("kommando").value = ""; return gjor(() => api("innstilling", {tekst: t}), "Lagret"); }
-  if (!rader) return;
+  if (!rader) return $("kommando").value.trim() ? tolk() : vink(HINT);
   const r = rader; rader = null;
   try { await api("lagre", {rader: r}); $("kommando").value = ""; $("kommando").rows = 1; $("kommando").blur(); await last(); vink(`Lagret ${r.length}. U angrer siste`); }
   catch (e) { vink(e.message, "feil"); }

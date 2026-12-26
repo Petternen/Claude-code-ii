@@ -17,6 +17,17 @@ def tr(id, dato, type, belop, ticker=None, antall=None, kurs=None, kurtasje=0):
     return dict(id=id, dato=dato, type=type, belop=belop, ticker=ticker, antall=antall, kurs=kurs, kurtasje=kurtasje)
 
 
+class Belop(unittest.TestCase):
+    def test_vanlige_skrivemaater(self):
+        from radgiver.kommando import belop
+        for t in ("100000", "100 000", "100.000", "100000kr", "100 000 kr", "kr 100000", "100.000,-", "100000,-", "100\u00a0000", "100000,00", "100.000,00 NOK"):
+            self.assertEqual(belop(t.split()), 100000, t)
+        self.assertEqual(belop(["1.234.567,5"]), 1234567.5)
+        for t in ("5000 300", "", "kr", "5000 100", "abc", "12.5.0"):
+            with self.assertRaises(Feil, msg=t):
+                belop(t.split())
+
+
 class Beregning(unittest.TestCase):
     def test_kontanter_snitt_og_realisert(self):
         b = spill_av([tr(1, "2026-01-01", "INNSKUDD", 10000), tr(2, "2026-01-02", "KJOP", 1095, "A", 10, 100, 95),

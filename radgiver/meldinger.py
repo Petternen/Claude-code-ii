@@ -245,7 +245,10 @@ def treffsikkerhet(db):
 def oversikt(db, eid):
     klargjor(db)
     m, navn = mine(db, eid), db.instrumenter()
-    rader = db.les("SELECT m.id,m.ticker,m.tid,m.tittel,m.kategori,m.vedlegg,a.innhold FROM melding m LEFT JOIN analyse a USING(id) ORDER BY tid DESC LIMIT 600")
+    # Alle selskaper siste 30 dager. Dine egne vises så langt tilbake de er hentet.
+    fra, egne = (dt.date.today() - dt.timedelta(30)).isoformat(), sorted(m)
+    rader = db.les("SELECT m.id,m.ticker,m.tid,m.tittel,m.kategori,m.vedlegg,a.innhold FROM melding m LEFT JOIN analyse a USING(id) "
+                   f"WHERE tid>=? OR ticker IN ({','.join('?' * len(egne))}) ORDER BY tid DESC LIMIT 1500", fra, *egne)
     for r in rader:
         r["analyse"] = json.loads(r.pop("innhold") or "null")
         r["min"], r["navn"], r["lenke"] = r["ticker"] in m, navn[r["ticker"]]["navn"], f"{SIDE}{r['id']}"

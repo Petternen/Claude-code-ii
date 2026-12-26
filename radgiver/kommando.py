@@ -6,7 +6,7 @@ import re
 from .portefolje import Feil, Kursoppslag, spill_av
 
 VERB = {"k": "KJOP", "kjøp": "KJOP", "kjop": "KJOP", "kjøpt": "KJOP", "s": "SALG", "selg": "SALG", "salg": "SALG", "solgt": "SALG",
-        "i": "INNSKUDD", "innskudd": "INNSKUDD", "uttak": "UTTAK", "utb": "UTBYTTE", "utbytte": "UTBYTTE"}
+        "i": "INNSKUDD", "innskudd": "INNSKUDD", "inskudd": "INNSKUDD", "uttak": "UTTAK", "utb": "UTBYTTE", "utbytte": "UTBYTTE"}
 KOLONNER = {"dato": ("handelsdato", "dato", "handledato", "bokføringsdato"),
             "type": ("transaksjonstype", "type", "kjøp/salg", "transaksjon"),
             "ticker": ("ticker", "symbol", "verdipapir", "papir", "aksje", "navn"),
@@ -43,6 +43,18 @@ def dato(s, idag):
     if d > idag:
         raise Feil(f"{s} er frem i tid")
     return d
+
+
+def belop(ord_):
+    """Kronebeløp slik folk skriver dem: 100 000 kr, 100.000, kr 5000,- og lignende."""
+    t = re.sub(r"(?i)\b(kr|nok|kroner)\b\.?|(?<=\d)(kr|nok|kroner)\b\.?|[.,][-–—]+", " ", " ".join(ord_))
+    deler = t.split()
+    if not deler:
+        raise Feil("Skriv et beløp")
+    if len(deler) > 1 and not (re.fullmatch(r"\d{1,3}", deler[0]) and all(re.fullmatch(r"\d{3}(,\d+)?", d) for d in deler[1:])):
+        raise Feil("Skriv bare ett beløp")
+    t = "".join(deler)
+    return tall(t.replace(".", "") if re.fullmatch(r"\d{1,3}(\.\d{3})+", t) else t)
 
 
 class Tolk:
@@ -131,9 +143,11 @@ class Tolk:
 
     def _linje(self, linje, transer):
         ord_ = linje.split()
-        typ = VERB.get(ord_[0].lower())
+        typ = VERB.get(ord_[0].lower().rstrip(":"))
         if typ:
             ord_ = ord_[1:]
+        elif re.fullmatch(r"[\d\s.,]+(kr)?", linje.lower()):
+            raise Feil(f"Skriv hva beløpet er, for eksempel: innskudd {linje}")
         else:
             self.ticker(ord_[0])  # «EQNR 50 285» betyr kjøp
             typ = "KJOP"
@@ -147,11 +161,7 @@ class Tolk:
             else:
                 rest.append(o)
         if typ in ("INNSKUDD", "UTTAK"):
-            if not rest:
-                raise Feil("Skriv et beløp")
-            if len(rest) > 1 and not all(re.fullmatch(r"\d{3}(,\d+)?", r) for r in rest[1:]):
-                raise Feil("Skriv bare ett beløp")
-            return self._enkel(typ, tall("".join(rest)), d, None)
+            return self._enkel(typ, belop(rest), d, None)
         if len(rest) < 2:
             raise Feil("Skriv aksje og " + ("beløp" if typ == "UTBYTTE" else "antall, for eksempel: EQNR 30"))
         t = self.ticker(rest[0])
