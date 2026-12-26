@@ -25,6 +25,21 @@ Første gang står `innskudd 100000` klart. Trykk Enter. Trykk `?` for alle tast
 Viser hva som må kjøpes og selges for å følge valgt strategi. `G` godkjenner og kopierer ticker, `G` igjen bokfører, `A` avviser.
 Listen er merket som utkast til strategien har bestått kravene i `PLAN.md`. Appen sender aldri ordre til banken.
 
+## Børsmeldinger og AI-analyse
+
+Tast **7** for Meldinger. Appen henter meldinger fra NewsWeb (Oslo Børs) hver time. **F** bytter mellom dine og alle selskaper, **A** analyserer valgt melding.
+
+Du får varsel om innsideinformasjon og rapporter fra selskaper du eier. Ordrelisten viser siste vesentlige melding ved hver ordre.
+
+AI-analysen er valgfri og koster penger hos Anthropic. Den trenger pakken `anthropic` (`pip install anthropic`) og en API-nøkkel fra platform.claude.com i variabelen `ANTHROPIC_API_KEY`. Uten nøkkel virker alt annet som før.
+
+- Nye meldinger om aksjer du eier eller har på ordrelisten analyseres automatisk. Rutinemeldinger hoppes over.
+- Bare den offentlige meldingen sendes. Beholdning og beløp sendes aldri.
+- Hvert punkt må ha et ordrett sitat. Appen sjekker sitatet og fjerner punkter som ikke stemmer.
+- Appen stopper på 3 dollar per måned. Skriv `ai 5` for å endre taket, eller `ai 0` for å slå av.
+- Appen måler om AI-ens retning stemte mot OSEBX fem børsdager senere. AI-en påvirker ikke strategiene eller ordrene.
+- Vedlegg, som PDF-er med kvartalstall, leses ikke.
+
 ## På nett, uavhengig av PC-en
 
 Appen kan kjøre på en skyserver med innlogging og pushvarsler. `Dockerfile` ligger klar. Eksempel med Railway:
@@ -34,7 +49,8 @@ Appen kan kjøre på en skyserver med innlogging og pushvarsler. `Dockerfile` li
 3. Lag et offentlig domene for tjenesten.
 4. Legg inn variablene:
    - `RADGIVER_PASSORD`: minst 14 tegn, brukes bare her
-   - `RADGIVER_VERT`: domenet uten `https://`
+   - `RADGIVER_VERT`: domenet uten `https://`. Kan utelates når Railway selv gir `RAILWAY_PUBLIC_DOMAIN`
+   - `ANTHROPIC_API_KEY`: valgfri, slår på AI-analysen av børsmeldinger
 5. Start tjenesten på nytt, åpne domenet på telefonen og logg inn.
 6. Velg «Legg til på Hjem-skjerm», åpne appen derfra, gå til Rapport og trykk «Få varsler på denne enheten».
 

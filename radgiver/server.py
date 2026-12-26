@@ -15,7 +15,7 @@ from http.cookies import CookieError, SimpleCookie
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
-from . import marked, ordre, papir, sky, varsler
+from . import marked, meldinger, ordre, papir, sky, varsler
 from .db import INDEKS, Database
 from .kommando import Tolk, tall
 from .portefolje import (MAKS_AKSJE, MAKS_SEKTOR, Feil, Kursoppslag, endring, historikk, risiko, spill_av,
@@ -102,6 +102,10 @@ def spesial(db, tekst):
         if o[1] != "av" and not re.fullmatch(r"[a-z0-9-]+\.[a-z0-9-]+\.ts\.net", o[1].lower()):
             raise Feil("Skriv Tailscale-adressen til PC-en, for eksempel: mobil min-pc.tail1234.ts.net")
         return {"utfor": [("mobilvert", "" if o[1] == "av" else o[1].lower())], "melding": "Slå av tilgang fra mobil" if o[1] == "av" else f"Tillat tilgang fra https://{o[1].lower()}"}
+    if o[0].lower() == "ai" and len(o) == 2:
+        if not 0 <= tall(o[1]) <= 100:
+            raise Feil("Taket må være mellom 0 og 100 dollar per måned")
+        return {"utfor": [("ai_tak", tall(o[1]))], "melding": f"AI-analysen kan bruke inntil {o[1]} dollar per måned"}
     if o[0].lower() == "avstem":
         if len(o) not in (2, 3):
             raise Feil("Skriv kontanter og eventuelt aksjeverdi hos banken, uten mellomrom i tallene")
@@ -119,6 +123,7 @@ class App:
         self.db, self.laas, self.henter = db, threading.Lock(), threading.Lock()
         varsler.klargjor(db)
         ordre.klargjor(db)
+        meldinger.klargjor(db)
         self.stopp = lambda: None
         self.innlogging = self.push = self.vert = None  # settes bare i servermodus
 
@@ -129,13 +134,18 @@ class App:
                 marked.oppdater_regnskap(self.db)
             except (OSError, KeyError, ValueError) as e:
                 feil.append(f"Regnskapstall: {e}")
-                self.db.sett("feil", json.dumps(feil))
+            nye = meldinger.kjor(self.db, self.eid(), i_dag())
+            feil += nye
+            self.db.sett("feil", json.dumps(feil))
             with self.laas:
                 papir.kjor(self.db)
                 s = tilstand(self.db)
                 self.ny_plan(s)
                 varsler.kjor(self.db, s, send=None if s["demo"] else self.push.send if self.push else varsler.skrivebord)
             return feil
+
+    def eid(self):
+        return set(spill_av(self.db.transaksjoner(), self.db.splitter()).pos)
 
     def ny_plan(self, s):
         return ordre.lag_plan(self.db, {r["ticker"] for r in s["beholdning"]}, i_dag())
@@ -152,6 +162,8 @@ class App:
             return {"ok": True}
         if sti == "/api/oppdater":
             return {"feil": self.oppdater()}
+        if sti == "/api/analyser":
+            return meldinger.analyser(db, d["id"])
         if sti == "/api/aksje":
             treff = next((x for x in marked.sok(d["ticker"]) if x["ticker"] == d["ticker"]), None)
             if not treff:
@@ -289,7 +301,7 @@ def lag_handler(app, port):
             except (KeyError, TypeError, ValueError) as e:
                 self.svar(400, {"feil": f"Ugyldig forespørsel: {e}"})
             except OSError:
-                self.svar(502, {"feil": "Får ikke kontakt med kurskilden. Prøv igjen om litt"})
+                self.svar(502, {"feil": "Får ikke kontakt med kilden. Prøv igjen om litt"})
 
         def do_GET(self):
             u = urllib.parse.urlparse(self.path)
@@ -303,7 +315,11 @@ def lag_handler(app, port):
                 elif u.path == "/api/tilstand":
                     self.svar(200, tilstand(app.db))
                 elif u.path == "/api/ordre":
-                    self.svar(200, ordre.oversikt(app.db, tilstand(app.db)))
+                    self.svar(200, meldinger.til_ordre(app.db, ordre.oversikt(app.db, tilstand(app.db)), i_dag()))
+                elif u.path == "/api/meldinger":
+                    self.svar(200, meldinger.oversikt(app.db, app.eid()))
+                elif u.path == "/api/melding":
+                    self.svar(200, {"tekst": meldinger.med_tekst(app.db, urllib.parse.parse_qs(u.query)["id"][0])["tekst"]})
                 elif u.path == "/api/strategier":
                     self.svar(200, papir.oversikt(app.db))
                 elif u.path == "/api/rapport":

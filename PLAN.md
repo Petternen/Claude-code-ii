@@ -55,7 +55,7 @@ Varsler: resultatvarsel, emisjon, utbyttekutt, oppkjøpsbud, handelsstans og kur
 | 1 (bygget) | Import av beholdning, kurser, oversikt | Tallene stemmer med SpareBank 1 |
 | 2 (bygget) | Regelmotor og ordreliste | Tester er grønne |
 | 3 (delvis) | Historisk test med kostnader | Testet på data den ikke er tilpasset, inkludert avnoterte selskaper |
-| 4 | Børsmeldinger og AI-analyse | Alle påstander har kilde |
+| 4 (bygget) | Børsmeldinger og AI-analyse | Alle påstander har kilde |
 | 5 (bygget) | Ukesrapport og varsler | Fire uker stabil drift |
 | 6 (startet) | Papirhandel i 3-6 måneder | Eier godkjenner bruk med ekte penger |
 
