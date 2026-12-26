@@ -1,8 +1,8 @@
 "use strict";
 const $ = id => document.getElementById(id);
-const VIS = ["portefolje", "kurser", "historikk", "strategier"];
+const VIS = ["portefolje", "kurser", "historikk", "strategier", "rapport"];
 const TYPE = {INNSKUDD: "Innskudd", UTTAK: "Uttak", KJOP: "Kjøp", SALG: "Salg", UTBYTTE: "Utbytte"};
-let S = null, P = null, vis = "portefolje", valgt = 0, rader = null, melding = null, tolkNr = 0, tolkTid, sokTid, sokNr = 0, slettId = null;
+let S = null, P = null, R = null, vis = "portefolje", valgt = 0, rader = null, melding = null, tolkNr = 0, tolkTid, sokTid, sokNr = 0, slettId = null;
 
 const nf = (n, d = 0) => n.toLocaleString("nb-NO", {minimumFractionDigits: d, maximumFractionDigits: d});
 const kr = n => nf(n) + " kr";
@@ -31,16 +31,17 @@ function tabell(kol, data, velg, dobbel) {
     el("tbody", {}, ...data.map((r, i) => el("tr", {class: velg && i === valgt ? "valgt" : "", onclick: () => { if (velg) { valgt = i; tegn(); } }, ondblclick: () => dobbel && dobbel(r)},
       ...kol.map(k => { const v = k.v(r); return el("td", {class: (k.n ? "n " : "") + (k.f ? farge(k.f(r)) : "")}, ...(Array.isArray(v) ? v : [v])); })))));
 }
-const liste = () => vis === "portefolje" ? S.beholdning : vis === "kurser" ? S.kurser : vis === "strategier" ? P?.strategier ?? [] : S.transaksjoner;
+const liste = () => vis === "portefolje" ? S.beholdning : vis === "kurser" ? S.kurser : vis === "rapport" ? R?.rapporter ?? [] : vis === "strategier" ? P?.strategier ?? [] : S.transaksjoner;
 
 function tegn() {
   if (!S) return;
   valgt = Math.max(0, Math.min(valgt, liste().length - 1));
   VIS.forEach(v => { $(v).hidden = v !== vis; document.querySelector(`[data-vis=${v}]`).setAttribute("aria-current", v === vis); });
   $("demo").hidden = !S.demo;
+  $("usett").hidden = !S.usett || vis === "rapport"; $("usett").textContent = S.usett;
   $("status").textContent = (S.kursdato ? `Kurser per ${dag(S.kursdato)}` : "Henter kurser …") + (S.feil.length ? `. ${S.feil.length} kunne ikke hentes` : "");
   $("status").title = S.feil.join("\n");
-  if (vis === "portefolje") tegnPortefolje(); else if (vis === "kurser") tegnKurser(); else if (vis === "strategier") tegnStrategier(); else tegnHistorikk();
+  if (vis === "portefolje") tegnPortefolje(); else if (vis === "kurser") tegnKurser(); else if (vis === "strategier") tegnStrategier(); else if (vis === "rapport") tegnRapport(); else tegnHistorikk();
   document.querySelector("tr.valgt")?.scrollIntoView({block: "nearest"});
 }
 function tegnPortefolje() {
@@ -137,6 +138,27 @@ function tegnStrategier() {
     ...del(h.lang, "Lang periode, bare kurs og utbytte"), ...del(h.kort, "Kort periode, også regnskapstall"));
 }
 
+function tegnRapport() {
+  if (!R) return $("ukesrapport").replaceChildren(el("p", {class: "sub"}, "Henter …"));
+  const r = R.rapporter[valgt], gjor = [...S.utbytteforslag.map(u => `Godkjenn utbytte fra ${u.ticker}`).slice(0, 3), ...S.varsler];
+  $("gjor").replaceChildren(el("h2", {}, "Å gjøre nå"), gjor.length ? el("ul", {}, ...gjor.map(g => el("li", {}, g))) : el("p", {class: "sub"}, "Ingenting."));
+  $("varselliste").replaceChildren(...(R.varsler.length ? R.varsler.slice(0, 12).map(v => el("li", {class: v.viktig ? "neg" : ""}, (v.viktig ? "⚠ " : "") + v.tekst, el("small", {}, dag(v.dato)))) : [el("li", {class: "sub"}, "Ingen varsler ennå")]));
+  $("uker").replaceChildren(...(R.rapporter.length ? R.rapporter.slice(0, 12).map((x, i) => el("button", {"aria-current": i === valgt, onclick: () => { valgt = i; tegn(); }}, `Uke ${x.uke}, ${x.aar}`)) : [el("p", {class: "sub"}, "–")]));
+  $("drift").replaceChildren(R.autostart == null ? el("p", {class: "sub"}, "Automatisk start støttes bare på Windows.") : el("button", {onclick: TASTER.t[1]}, el("kbd", {}, "T"), R.autostart ? " Slå av automatisk start" : " Start sammen med Windows"),
+    el("button", {onclick: async () => { try { await api("stopp", {}); vink("Appen er stoppet. Start den med start.bat"); } catch (e) { vink(e.message, "feil"); } }}, "Stopp appen"));
+  if (!r) return $("ukesrapport").replaceChildren(el("p", {}, "Den første ukesrapporten kommer når første hele uke er ferdig, 2. januar 2027."));
+  const e = r.egen, u = [el("h2", {}, `Uke ${r.uke}, ${dag(r.fra)} til ${dag(r.til)}`)];
+  if (e) u.push(el("p", {class: "ledd"}, `Porteføljen ${pst(e.uke)}. OSEBX ${pst(e.osebx)}.`), el("p", {class: "sub"}, `Verdi ${kr(e.verdi)}. Siden start ${pst(e.start)}, OSEBX ${pst(e.start_osebx)}.`));
+  else if (r.strategier.length) u.push(el("p", {class: "ledd"}, `Best denne uken: ${r.strategier[0].navn} ${pst(r.strategier[0].uke)}. OSEBX ${pst(r.strategier[0].osebx)}.`));
+  if (r.aksjer.length) u.push(el("h2", {}, "Aksjene dine"), tabell([{t: "Aksje", v: x => [x.ticker, el("small", {}, x.navn)]}, {t: "Kurs denne uken", n: 1, v: x => pst(x.uke), f: x => x.uke}], r.aksjer));
+  if (r.handler.length) u.push(el("h2", {}, "Dine transaksjoner"), ...r.handler.map(t => el("p", {}, `${dag(t.dato)}: ${TYPE[t.type]} ${t.antall ? nf(t.antall) + " " : ""}${t.ticker || ""} ${kr(t.belop)}`)));
+  if (r.strategier.length) {
+    u.push(el("h2", {}, "Strategiene"), tabell([{t: "Strategi", v: x => x.navn}, {t: "Uken", n: 1, v: x => pst(x.uke), f: x => x.uke}, {t: "Mot OSEBX", n: 1, v: x => pst(x.uke - x.osebx), f: x => x.uke - x.osebx}, {t: "Siden start", n: 1, v: x => pst(x.start), f: x => x.start}], r.strategier));
+    u.push(...r.strategier.filter(x => x.valg.length).map(x => el("p", {}, `${x.navn}, nytt utvalg: `, x.valg[0].aksjer.map(navnPaa).join(", ") || "bare kontanter")));
+    u.push(el("p", {class: "sub"}, "Én uke sier nesten ingenting om hvilken strategi som er best."));
+  }
+  $("ukesrapport").replaceChildren(...u);
+}
 function skriv(t) { const k = $("kommando"); k.value = t; k.focus(); k.setSelectionRange(t.length, t.length); tolk(); }
 const kjop = r => skriv(`k ${r.ticker} `);
 const HINT = "K kjøp, S selg, eller lim inn flere linjer. ? viser alt";
@@ -170,8 +192,9 @@ async function lagre() {
 }
 const utbytte = godkjenn => { const u = S.utbytteforslag[0]; if (u) gjor(() => api("utbytte", {ticker: u.ticker, exdato: u.exdato, godkjenn}), godkjenn ? "Utbytte bokført. U angrer" : "Utbytte avvist"); };
 const endreUtbytte = () => { const u = S.utbytteforslag[0]; if (u) skriv(`utb ${u.ticker} ${String(u.belop).replace(".", ",")} ${u.dato}`); };
-async function last() { S = await api("tilstand"); if (vis === "strategier" || P) P = await api("strategier"); tegn(); }
-function bytt(v) { vis = v; valgt = 0; tegn(); if (v === "strategier") last().catch(e => vink(e.message, "feil")); }
+async function last() { S = await api("tilstand"); if (vis === "strategier" || P) P = await api("strategier"); if (vis === "rapport" || R) R = await api("rapport"); tegn(); }
+function bytt(v) { vis = v; valgt = 0; tegn(); if (v === "strategier") last().catch(e => vink(e.message, "feil"));
+  if (v === "rapport") last().then(() => S.usett && api("sett", {})).then(() => { S.usett = 0; }).catch(e => vink(e.message, "feil")); }
 
 const TASTER = {
   "/": ["Skriv", () => $("kommando").focus()],
@@ -181,6 +204,7 @@ const TASTER = {
   u: ["Angre siste transaksjon", () => gjor(() => api("angre", {}), "Angret")],
   o: ["Oppdater kurser nå", () => { vink("Henter kurser …"); gjor(() => api("oppdater", {}), "Kursene er oppdatert"); }],
   l: ["Legg til aksje", () => { bytt("kurser"); $("sok").focus(); }],
+  t: ["Automatisk start med Windows av/på", () => gjor(async () => { const r = await api("autostart", {paa: !R?.autostart}); vink(r.autostart ? "Appen starter nå sammen med Windows" : "Automatisk start er slått av"); })],
   "?": ["Vis tastene", () => $("hjelp").showModal()],
 };
 document.addEventListener("keydown", e => {
@@ -221,7 +245,7 @@ async function leggTil(x) {
 document.querySelectorAll("[data-vis]").forEach(b => b.addEventListener("click", () => bytt(b.dataset.vis)));
 $("hjelpknapp").addEventListener("click", () => $("hjelp").showModal());
 const par = (id, p) => $(id).append(...p.flatMap(([a, b]) => [el("dt", {}, a), el("dd", {}, b)]));
-par("taster", [["1 2 3 4", "Bytt visning"], ["↑ ↓", "Velg rad"], ...Object.entries(TASTER).map(([k, v]) => [k.toUpperCase(), v[0]]), ["Delete", "Slett valgt transaksjon (to trykk)"], ["Esc", "Tøm feltet"]]);
+par("taster", [["1 2 3 4 5", "Bytt visning"], ["↑ ↓", "Velg rad"], ...Object.entries(TASTER).map(([k, v]) => [k.toUpperCase(), v[0]]), ["Delete", "Slett valgt transaksjon (to trykk)"], ["Esc", "Tøm feltet"]]);
 par("skriv", [["k EQNR 30 384,50", "Kjøp 30 til kurs 384,50"], ["k EQNR 12000kr", "Kjøp for inntil 12 000 kr med kurtasje"], ["s DNB alt", "Selg alt til siste sluttkurs"], ["… 22.12.2026 g79", "Annen dato og kurtasje"], ["innskudd 5000", "Innskudd (også uttak)"], ["utb DNB 450", "Utbytte"], ["avstem 4210 95800", "Sammenlign kontanter og aksjer med banken"], ["kurtasje 79", "Endre minstekurtasje"]]);
 window.addEventListener("resize", () => S && tegn());
 vink(HINT);

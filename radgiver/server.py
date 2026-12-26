@@ -4,6 +4,7 @@ import csv
 import datetime as dt
 import io
 import json
+import sys
 import threading
 import time
 import urllib.parse
@@ -11,7 +12,7 @@ import webbrowser
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
-from . import marked, papir
+from . import marked, papir, varsler
 from .db import INDEKS, Database
 from .kommando import Tolk, tall
 from .portefolje import (MAKS_AKSJE, MAKS_SEKTOR, Feil, Kursoppslag, endring, historikk, risiko, spill_av,
@@ -64,7 +65,7 @@ def tilstand(db):
         "utbytteforslag": forslag(db, transer, splitter), "transaksjoner": transer[::-1], "kurser": liste,
         "kursdato": max(kurser[INDEKS]) if kurser.get(INDEKS) else None,
         "oppdatert": db.innstilling("sist_oppdatert"), "feil": json.loads(db.innstilling("feil", "[]")),
-        "demo": db.sti.stem == "demo"}
+        "usett": db.les("SELECT COUNT(*) n FROM varsel WHERE sett=0")[0]["n"], "demo": db.sti.stem == "demo"}
 
 
 def _dag(k):
@@ -100,6 +101,8 @@ def spesial(db, tekst):
 class App:
     def __init__(self, db):
         self.db, self.laas, self.henter = db, threading.Lock(), threading.Lock()
+        varsler.klargjor(db)
+        self.stopp = lambda: None
 
     def oppdater(self):
         with self.henter:
@@ -111,6 +114,8 @@ class App:
                 self.db.sett("feil", json.dumps(feil))
             with self.laas:
                 papir.kjor(self.db)
+                s = tilstand(self.db)
+                varsler.kjor(self.db, s, send=None if s["demo"] else varsler.skrivebord)
             return feil
 
     def post(self, sti, d):
@@ -125,7 +130,20 @@ class App:
             db.skriv("INSERT OR IGNORE INTO instrument VALUES(?,?,?,NULL)", treff["ticker"], treff["navn"], treff["sektor"])
             db.lagre_marked(treff["ticker"], data)
             return {"ok": True}
+        if sti == "/api/autostart":
+            if db.sti.stem == "demo":
+                raise Feil("Gjelder ikke eksempeldata")
+            svar = varsler.autostart(bool(d["paa"]), db.sti.parent.resolve())
+            if svar is None:
+                raise Feil("Automatisk start støttes bare på Windows")
+            return {"autostart": svar}
+        if sti == "/api/stopp":
+            threading.Timer(0.3, self.stopp).start()
+            return {"ok": True}
         with self.laas:
+            if sti == "/api/sett":
+                db.skriv("UPDATE varsel SET sett=1")
+                return {"ok": True}
             if sti == "/api/tolk":
                 s = spesial(db, d["tekst"])
                 if s:
@@ -218,6 +236,8 @@ def lag_handler(app, port):
                     self.svar(200, tilstand(app.db))
                 elif u.path == "/api/strategier":
                     self.svar(200, papir.oversikt(app.db))
+                elif u.path == "/api/rapport":
+                    self.svar(200, {**varsler.hent(app.db), "autostart": varsler.autostart()})
                 elif u.path == "/api/sok":
                     self.svar(200, marked.sok(urllib.parse.parse_qs(u.query).get("q", [""])[0]))
                 elif u.path == "/api/eksport.csv":
@@ -236,6 +256,12 @@ def lag_handler(app, port):
                 self.svar(200, app.post(self.path, json.loads(self.rfile.read(n) or b"{}")))
             self.kjor(p)
     return H
+
+
+class Tjener(ThreadingHTTPServer):
+    # På Windows ville gjenbruk latt to kopier av appen lytte på samme port.
+    allow_reuse_address = sys.platform != "win32"
+    daemon_threads = True
 
 
 def fyll_demo(db):
@@ -261,12 +287,13 @@ def main():
     db.sikkerhetskopi()
     app = App(db)
     try:
-        s = ThreadingHTTPServer(("127.0.0.1", v.port), lag_handler(app, v.port))
+        s = Tjener(("127.0.0.1", v.port), lag_handler(app, v.port))
     except OSError:
         print(f"Port {v.port} er i bruk. Appen kjører trolig allerede.")
         if not v.uten_nettleser:
             webbrowser.open(f"http://127.0.0.1:{v.port}")
         return
+    app.stopp = s.shutdown
     if v.demo:
         fyll_demo(db)
 

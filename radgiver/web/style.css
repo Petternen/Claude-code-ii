@@ -28,3 +28,8 @@ dl{display:grid;grid-template-columns:auto 1fr;gap:6px 20px;margin:0}dd{margin:0
 dialog{border:1px solid var(--strek);border-radius:10px;background:var(--flate);color:inherit;padding:24px;max-width:640px}dialog::backdrop{background:#0006}dialog dl{margin-bottom:20px}dt{font-family:Consolas,ui-monospace,monospace}
 @media(max-width:760px){#tall,.to{grid-template-columns:1fr 1fr}.to{grid-template-columns:1fr}header{flex-wrap:wrap}main section>div{overflow-x:auto}}
 #historisk h2{margin-top:32px}.merk{border-left:3px solid var(--varsel);padding-left:12px;max-width:80ch}
+#usett{background:var(--s1);color:#fff;border-radius:9px;padding:1px 7px;font-size:12px;font-weight:600}
+.rapp{display:grid;grid-template-columns:1fr 280px;gap:40px;margin-top:12px}.rapp h2{margin-top:24px}.rapp aside h2:first-child,#ukesrapport>*:first-child{margin-top:0}
+#ukesrapport .ledd{font-size:22px;line-height:1.35;margin:4px 0 8px;max-width:34ch}#varselliste{list-style:none;padding:0;margin:0}#varselliste li{padding:8px 0;border-bottom:1px solid var(--strek)}#varselliste small{display:block;color:var(--svak)}
+#uker button{display:block;width:100%;text-align:left}#uker button[aria-current=true]{background:var(--valgt);font-weight:600}#drift button{border-color:var(--strek);margin:0 6px 6px 0}
+@media(max-width:900px){.rapp{grid-template-columns:1fr}}

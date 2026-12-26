@@ -21,6 +21,16 @@ Første gang står `innskudd 100000` klart. Trykk Enter. Trykk `?` for alle tast
 - Kopi av databasen lagres daglig i `data/backup`, de siste 30 beholdes.
 - Appen gir ikke kjøps- eller salgsråd ennå. Se `PLAN.md`.
 
+## Rapport og varsler (tast 5)
+
+Trykk `T` for å starte appen skjult sammen med Windows. Da henter den kurser hver time og viser skrivebordsvarsler ved:
+
+- fall på 10 % eller mer på én dag i en aksje du eier
+- samlet fall på 25 % og 40 % fra toppen
+- brutte grenser, utbytte til godkjenning, papirhandel og ny ukesrapport
+
+Ukesrapporten lages lørdag, eller neste gang appen er åpen. PC-en må være på for at varsler skal komme.
+
 ## Strategier (tast 4)
 
 Ti fiktive porteføljer på 100 000 kr. Startvalgene ligger låst i `radgiver/startvalg.json`. Første handel er til sluttkurs
