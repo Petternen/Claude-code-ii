@@ -5,7 +5,7 @@ import os
 import subprocess
 import sys
 
-from . import papir
+from . import ordre, papir
 from .portefolje import Kursoppslag
 
 DAGSFALL, FALLGRENSER = -0.10, (-0.40, -0.25)
@@ -57,6 +57,10 @@ def finn(db, s, idag):
         ut.append((f"grense-{v.split(' er ')[0]}-{idag[:7]}", idag, 0, v))
     for u in s["utbytteforslag"]:
         ut.append((f"utbytte-{u['ticker']}-{u['exdato']}", idag, 0, f"Utbytte fra {u['ticker']} (ex-dato {dag(u['exdato'])}) venter på godkjenning"))
+    o = ordre.oversikt(db, s)
+    if o["ordre"]:
+        n = {t: sum(x["type"] == t for x in o["ordre"]) for t in ("SALG", "KJOP")}
+        ut.append((f"ordre-{o['strategi']}-{o['plan']}", idag, 0, f"Ny ordreliste{' (utkast)' if o['utkast'] else ''} fra {o['navn']}: {n['SALG']} salg og {n['KJOP']} kjøp"))
     navn = {x.id: x.navn for x in papir.STRATEGIER}
     handler = {}
     for t in db.les("SELECT strategi,dato,type,ticker FROM strategi_transaksjon WHERE type IN('KJOP','SALG') AND dato>=? ORDER BY id", fra):

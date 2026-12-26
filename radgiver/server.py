@@ -4,6 +4,7 @@ import csv
 import datetime as dt
 import io
 import json
+import re
 import sys
 import threading
 import time
@@ -12,14 +13,16 @@ import webbrowser
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
-from . import marked, papir, varsler
+from . import marked, ordre, papir, varsler
 from .db import INDEKS, Database
 from .kommando import Tolk, tall
 from .portefolje import (MAKS_AKSJE, MAKS_SEKTOR, Feil, Kursoppslag, endring, historikk, risiko, spill_av,
                          utbytteforslag)
 
 WEB = Path(__file__).parent / "web"
-FILER = {"/": ("index.html", "text/html"), "/app.js": ("app.js", "text/javascript"), "/style.css": ("style.css", "text/css")}
+FILER = {"/": ("index.html", "text/html"), "/app.js": ("app.js", "text/javascript"), "/style.css": ("style.css", "text/css"),
+         "/manifest.json": ("manifest.json", "application/manifest+json"), "/ikon-180.png": ("ikon-180.png", "image/png"),
+         "/ikon-512.png": ("ikon-512.png", "image/png")}
 
 
 def i_dag():
@@ -86,6 +89,14 @@ def spesial(db, tekst):
             raise Feil("Ugyldig kurtasje")
         return {"utfor": list(zip(("kurtasje_min", "kurtasje_pst"), verdier)),
                 "melding": "Ny minstekurtasje " + o[1] + " kr" + (f" og {o[2]} %" if len(o) == 3 else "")}
+    if o[0].lower() == "strategi" and len(o) >= 2:
+        s = ordre.finn_strategi(" ".join(o[1:]))
+        return {"utfor": [("ordrestrategi", s.id)], "melding": f"Ordrelisten skal følge {s.navn}: {s.ide.lower()}"}
+    if o[0].lower() == "mobil" and len(o) == 2:
+        # Bare Tailscale-navn: de er private og kan ikke nås fra det åpne nettet uten at du skrur det på.
+        if o[1] != "av" and not re.fullmatch(r"[a-z0-9-]+\.[a-z0-9-]+\.ts\.net", o[1].lower()):
+            raise Feil("Skriv Tailscale-adressen til PC-en, for eksempel: mobil min-pc.tail1234.ts.net")
+        return {"utfor": [("mobilvert", "" if o[1] == "av" else o[1].lower())], "melding": "Slå av tilgang fra mobil" if o[1] == "av" else f"Tillat tilgang fra https://{o[1].lower()}"}
     if o[0].lower() == "avstem":
         if len(o) not in (2, 3):
             raise Feil("Skriv kontanter og eventuelt aksjeverdi hos banken, uten mellomrom i tallene")
@@ -102,6 +113,7 @@ class App:
     def __init__(self, db):
         self.db, self.laas, self.henter = db, threading.Lock(), threading.Lock()
         varsler.klargjor(db)
+        ordre.klargjor(db)
         self.stopp = lambda: None
 
     def oppdater(self):
@@ -115,8 +127,12 @@ class App:
             with self.laas:
                 papir.kjor(self.db)
                 s = tilstand(self.db)
+                self.ny_plan(s)
                 varsler.kjor(self.db, s, send=None if s["demo"] else varsler.skrivebord)
             return feil
+
+    def ny_plan(self, s):
+        return ordre.lag_plan(self.db, {r["ticker"] for r in s["beholdning"]}, i_dag())
 
     def post(self, sti, d):
         db = self.db
@@ -144,6 +160,14 @@ class App:
             if sti == "/api/sett":
                 db.skriv("UPDATE varsel SET sett=1")
                 return {"ok": True}
+            if sti == "/api/ordre":
+                if d.get("nullstill"):
+                    ordre.nullstill_avviste(db)
+                elif d.get("bekreft"):
+                    db.sett("bekreftet_fall", ordre.fall_naa(tilstand(db)["historikk"])[1])
+                else:
+                    ordre.sett_status(db, tilstand(db), d["ticker"], d["status"])
+                return {"ok": True}
             if sti == "/api/tolk":
                 s = spesial(db, d["tekst"])
                 if s:
@@ -153,6 +177,8 @@ class App:
             if sti == "/api/innstilling":
                 for navn, verdi in (spesial(db, d["tekst"]) or {}).get("utfor", []):
                     db.sett(navn, verdi)
+                    if navn == "ordrestrategi":
+                        self.ny_plan(tilstand(db))
                 return {"ok": True}
             if sti == "/api/lagre":
                 return {"antall": Tolk(db).lagre(d["rader"])}
@@ -197,7 +223,7 @@ def lag_handler(app, port):
             pass
 
         def svar(self, kode, kropp, type_="application/json", **hode):
-            data = kropp.encode() if isinstance(kropp, str) else json.dumps(kropp, ensure_ascii=False).encode()
+            data = kropp if isinstance(kropp, bytes) else kropp.encode() if isinstance(kropp, str) else json.dumps(kropp, ensure_ascii=False).encode()
             self.send_response(kode)
             self.send_header("Content-Type", type_ + "; charset=utf-8")
             self.send_header("Content-Length", str(len(data)))
@@ -210,8 +236,11 @@ def lag_handler(app, port):
 
         def lovlig(self):
             """Hindrer at andre nettsider i nettleseren leser eller endrer porteføljen."""
-            opphav = self.headers.get("Origin")
-            return self.headers.get("Host") in verter and (not opphav or opphav.removeprefix("http://") in verter)
+            opphav, vert = self.headers.get("Origin"), self.headers.get("Host")
+            mobil = app.db.innstilling("mobilvert")
+            if mobil and vert == mobil:
+                return opphav in (None, f"https://{mobil}")
+            return vert in verter and (not opphav or opphav.removeprefix("http://") in verter)
 
         def kjor(self, funk):
             if not self.lovlig():
@@ -231,9 +260,11 @@ def lag_handler(app, port):
             def g():
                 if u.path in FILER:
                     navn, typ = FILER[u.path]
-                    self.svar(200, (WEB / navn).read_text(encoding="utf-8"), typ)
+                    self.svar(200, (WEB / navn).read_bytes(), typ)
                 elif u.path == "/api/tilstand":
                     self.svar(200, tilstand(app.db))
+                elif u.path == "/api/ordre":
+                    self.svar(200, ordre.oversikt(app.db, tilstand(app.db)))
                 elif u.path == "/api/strategier":
                     self.svar(200, papir.oversikt(app.db))
                 elif u.path == "/api/rapport":

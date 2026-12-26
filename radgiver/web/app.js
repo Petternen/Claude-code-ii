@@ -1,13 +1,13 @@
 "use strict";
 const $ = id => document.getElementById(id);
-const VIS = ["portefolje", "kurser", "historikk", "strategier", "rapport"];
+const VIS = ["portefolje", "kurser", "historikk", "strategier", "rapport", "ordre"];
 const TYPE = {INNSKUDD: "Innskudd", UTTAK: "Uttak", KJOP: "Kjøp", SALG: "Salg", UTBYTTE: "Utbytte"};
-let S = null, P = null, R = null, vis = "portefolje", valgt = 0, rader = null, melding = null, tolkNr = 0, tolkTid, sokTid, sokNr = 0, slettId = null;
+let S = null, P = null, R = null, O = null, vis = "portefolje", valgt = 0, rader = null, melding = null, tolkNr = 0, tolkTid, sokTid, sokNr = 0, slettId = null;
 
 const nf = (n, d = 0) => n.toLocaleString("nb-NO", {minimumFractionDigits: d, maximumFractionDigits: d});
-const kr = n => nf(n) + " kr";
-const pst = (n, d = 1) => n == null ? "–" : (n > 0 ? "+" : "") + nf(n * 100, d) + " %";
-const andel = n => nf(n * 100, 1) + " %";
+const kr = n => nf(n) + "\u00a0kr";
+const pst = (n, d = 1) => n == null ? "–" : (n > 0 ? "+" : "") + nf(n * 100, d) + "\u00a0%";
+const andel = n => nf(n * 100, 1) + "\u00a0%";
 const dag = s => s.split("-").reverse().join(".");
 const farge = n => n == null || Math.abs(n) < 5e-5 ? "" : n > 0 ? "pos" : "neg";
 
@@ -26,12 +26,20 @@ async function api(sti, data) {
   if (!r.ok) throw Error(j.feil);
   return j;
 }
-function tabell(kol, data, velg, dobbel) {
-  return el("table", {}, el("thead", {}, el("tr", {}, ...kol.map(k => el("th", {class: k.n ? "n" : ""}, k.t)))),
-    el("tbody", {}, ...data.map((r, i) => el("tr", {class: velg && i === valgt ? "valgt" : "", onclick: () => { if (velg) { valgt = i; tegn(); } }, ondblclick: () => dobbel && dobbel(r)},
-      ...kol.map(k => { const v = k.v(r); return el("td", {class: (k.n ? "n " : "") + (k.f ? farge(k.f(r)) : "")}, ...(Array.isArray(v) ? v : [v])); })))));
+const MOBIL = matchMedia("(max-width:760px)");
+let apen = false;
+/* På mobil vises kolonner uten «x». Resten kommer når raden trykkes. */
+function detaljer(kol, r) {
+  const knapp = (t, f) => el("button", {onclick: e => { e.stopPropagation(); f(); }}, t);
+  const h = vis === "historikk" ? [knapp(slettId === r.id ? "Trykk igjen for å slette" : "Slett", () => { slett(r); tegn(); })] : vis === "portefolje" ? [knapp("Kjøp mer", () => kjop(r)), knapp("Selg alt", () => skriv(`s ${r.ticker} alt `))] : vis === "kurser" ? [knapp("Kjøp", () => kjop(r))] : [];
+  return el("tr", {class: "detalj"}, el("td", {colspan: kol.length}, el("dl", {}, ...kol.filter(k => k.x).flatMap(k => [el("dt", {}, k.t), el("dd", {}, ...[k.v(r)].flat())])), ...h));
 }
-const liste = () => vis === "portefolje" ? S.beholdning : vis === "kurser" ? S.kurser : vis === "rapport" ? R?.rapporter ?? [] : vis === "strategier" ? P?.strategier ?? [] : S.transaksjoner;
+function tabell(kol, data, velg, dobbel) {
+  return el("table", {}, el("thead", {}, el("tr", {}, ...kol.map(k => el("th", {class: (k.n ? "n" : "") + (k.x ? " x" : "")}, k.t)))),
+    el("tbody", {}, ...data.flatMap((r, i) => [el("tr", {class: velg && i === valgt ? "valgt" : "", onclick: () => { if (velg) { apen = i !== valgt || !apen; valgt = i; slettId = null; tegn(); } }, ondblclick: () => dobbel && dobbel(r)},
+      ...kol.map(k => { const v = k.v(r); return el("td", {class: (k.x ? "x " : "") + (k.n ? "n " : "") + (k.f ? farge(k.f(r)) : "")}, ...(Array.isArray(v) ? v : [v])); })), velg && apen && i === valgt && MOBIL.matches ? detaljer(kol, r) : null].filter(Boolean))));
+}
+const liste = () => vis === "portefolje" ? S.beholdning : vis === "kurser" ? S.kurser : vis === "ordre" ? O?.ordre ?? [] : vis === "rapport" ? R?.rapporter ?? [] : vis === "strategier" ? P?.strategier ?? [] : S.transaksjoner;
 
 function tegn() {
   if (!S) return;
@@ -41,7 +49,7 @@ function tegn() {
   $("usett").hidden = !S.usett || vis === "rapport"; $("usett").textContent = S.usett;
   $("status").textContent = (S.kursdato ? `Kurser per ${dag(S.kursdato)}` : "Henter kurser …") + (S.feil.length ? `. ${S.feil.length} kunne ikke hentes` : "");
   $("status").title = S.feil.join("\n");
-  if (vis === "portefolje") tegnPortefolje(); else if (vis === "kurser") tegnKurser(); else if (vis === "strategier") tegnStrategier(); else if (vis === "rapport") tegnRapport(); else tegnHistorikk();
+  if (vis === "portefolje") tegnPortefolje(); else if (vis === "kurser") tegnKurser(); else if (vis === "strategier") tegnStrategier(); else if (vis === "ordre") tegnOrdre(); else if (vis === "rapport") tegnRapport(); else tegnHistorikk();
   document.querySelector("tr.valgt")?.scrollIntoView({block: "nearest"});
 }
 function tegnPortefolje() {
@@ -60,10 +68,10 @@ function tegnPortefolje() {
     el("button", {onclick: () => utbytte(true)}, el("kbd", {}, "G"), " Bokfør"), el("button", {onclick: endreUtbytte}, el("kbd", {}, "E"), " Endre beløp"), el("button", {onclick: () => utbytte(false)}, el("kbd", {}, "A"), " Avvis"))] : []));
   if (!tom) tegnGraf(S.historikk, "graf", "forklaring", "Portefølje");
   $("beholdning").replaceChildren(...(S.beholdning.length ? [tabell([
-    {t: "Aksje", v: r => [r.ticker, el("small", {}, r.navn)]}, {t: "Antall", n: 1, v: r => nf(r.antall)},
-    {t: "Snitt inkl. kurtasje", n: 1, v: r => nf(r.snitt, 2)}, {t: "Kurs", n: 1, v: r => nf(r.kurs, 2)}, {t: "Siste dag", n: 1, v: r => pst(r.dag), f: r => r.dag},
-    {t: "Verdi", n: 1, v: r => nf(r.verdi)}, {t: "Gevinst", n: 1, v: r => nf(r.gevinst), f: r => r.gevinst}, {t: "", n: 1, v: r => pst(r.gevinst_pst), f: r => r.gevinst_pst},
-    {t: "Andel", n: 1, v: r => andel(r.andel)}], S.beholdning, true, kjop)] : tom ? [] : [el("p", {class: "sub"}, "Ingen aksjer ennå. Skriv for eksempel «k EQNR 12000kr» etter at du har handlet.")]));
+    {t: "Aksje", v: r => [r.ticker, el("small", {}, r.navn)]}, {x: 1, t: "Antall", n: 1, v: r => nf(r.antall)},
+    {x: 1, t: "Snitt inkl. kurtasje", n: 1, v: r => nf(r.snitt, 2)}, {x: 1, t: "Kurs", n: 1, v: r => nf(r.kurs, 2)}, {x: 1, t: "Siste dag", n: 1, v: r => pst(r.dag), f: r => r.dag},
+    {t: "Verdi", n: 1, v: r => nf(r.verdi)}, {x: 1, t: "Gevinst", n: 1, v: r => nf(r.gevinst), f: r => r.gevinst}, {t: "", n: 1, v: r => pst(r.gevinst_pst), f: r => r.gevinst_pst},
+    {x: 1, t: "Andel", n: 1, v: r => andel(r.andel)}], S.beholdning, true, kjop)] : tom ? [] : [el("p", {class: "sub"}, "Ingen aksjer ennå. Skriv for eksempel «k EQNR 12000kr» etter at du har handlet.")]));
   document.querySelector(".to").hidden = !S.beholdning.length;
   $("sektorer").replaceChildren(el("h2", {}, "Sektorer"), ...S.sektorer.map(([n, a]) => el("div", {class: "stolpe"}, el("span", {}, n), el("i", {style: `width:${a / S.sektorer[0][1] * 100}%`}), el("span", {class: "n"}, nf(a * 100) + " %"))));
   const r = S.risiko;
@@ -101,14 +109,14 @@ function tegnGraf(H, id, forkl, navn) {
 }
 function tegnKurser() {
   $("kursliste").replaceChildren(tabell([
-    {t: "Aksje", v: r => [r.ticker, el("small", {}, r.navn)]}, {t: "Sektor", v: r => r.sektor}, {t: "Aksjesparekonto", v: r => r.ask === 1 ? "Ja" : r.ask === 0 ? "Trolig ikke" : "Ikke sjekket"},
-    {t: "Kurs", n: 1, v: r => r.kurs == null ? "–" : nf(r.kurs, 2)}, ...[["Siste dag", "dag"], ["1 md.", "m1"], ["3 md.", "m3"], ["12 md.", "m12"]].map(([t, k]) => ({t, n: 1, v: r => pst(r[k]), f: r => r[k]}))], S.kurser, true, kjop),
+    {t: "Aksje", v: r => [r.ticker, el("small", {}, r.navn)]}, {x: 1, t: "Sektor", v: r => r.sektor}, {x: 1, t: "Aksjesparekonto", v: r => r.ask === 1 ? "Ja" : r.ask === 0 ? "Trolig ikke" : "Ikke sjekket"},
+    {t: "Kurs", n: 1, v: r => r.kurs == null ? "–" : nf(r.kurs, 2)}, ...[["Siste dag", "dag"], ["1 md.", "m1"], ["3 md.", "m3"], ["12 md.", "m12"]].map(([t, k]) => ({t, x: k === "m1" || k === "m3" ? 1 : 0, n: 1, v: r => pst(r[k]), f: r => r[k]}))], S.kurser, true, kjop),
     el("p", {class: "sub"}, "Kursendring uten utbytte. Trykk L for å legge til flere aksjer."));
 }
 function tegnHistorikk() {
   $("transer").replaceChildren(S.transaksjoner.length ? tabell([
-    {t: "Dato", v: r => dag(r.dato)}, {t: "Type", v: r => TYPE[r.type]}, {t: "Aksje", v: r => r.ticker || ""}, {t: "Antall", n: 1, v: r => r.antall == null ? "" : nf(r.antall)},
-    {t: "Kurs", n: 1, v: r => r.kurs == null ? "" : nf(r.kurs, 2)}, {t: "Kurtasje", n: 1, v: r => r.kurtasje ? nf(r.kurtasje, 2) : ""},
+    {t: "Dato", v: r => dag(r.dato)}, {t: "Type", v: r => TYPE[r.type]}, {t: "Aksje", v: r => r.ticker || ""}, {x: 1, t: "Antall", n: 1, v: r => r.antall == null ? "" : nf(r.antall)},
+    {x: 1, t: "Kurs", n: 1, v: r => r.kurs == null ? "" : nf(r.kurs, 2)}, {x: 1, t: "Kurtasje", n: 1, v: r => r.kurtasje ? nf(r.kurtasje, 2) : ""},
     {t: "Beløp", n: 1, v: r => (["KJOP", "UTTAK"].includes(r.type) ? "−" : "") + nf(r.belop, 2)}], S.transaksjoner, true) : el("p", {class: "sub"}, "Ingen transaksjoner ennå."));
 }
 const navnPaa = t => S.kurser.find(k => k.ticker === t)?.navn ?? t;
@@ -118,8 +126,8 @@ function tegnStrategier() {
   $("stratinfo").textContent = `Fiktive porteføljer på ${kr(P.kapital)} hver. Valgene er låst fra ${dag(P.start)}, og appen handler og måler selv. Kurtasje og spread er trukket fra.`;
   $("stratgrafboks").hidden = $("stratvalg").hidden = !r;
   $("stratliste").replaceChildren(L.length ? tabell([
-    {t: "Strategi", v: r => [r.navn, el("small", {}, r.ide)]}, {t: "Verdi", n: 1, v: r => nf(r.verdi)}, {t: "Avkastning", n: 1, v: r => pst(r.avkastning), f: r => r.avkastning},
-    {t: "Mot OSEBX", n: 1, v: r => pst(r.avkastning - r.indeks), f: r => r.avkastning - r.indeks}, {t: "Største fall", n: 1, v: r => pst(r.fall)}, {t: "Handler", n: 1, v: r => nf(r.handler)}, {t: "Kurtasje", n: 1, v: r => nf(r.kurtasje)}], L, true)
+    {t: "Strategi", v: r => [r.navn, el("small", {}, r.ide)]}, {x: 1, t: "Verdi", n: 1, v: r => nf(r.verdi)}, {t: "Avkastning", n: 1, v: r => pst(r.avkastning), f: r => r.avkastning},
+    {t: "Mot OSEBX", n: 1, v: r => pst(r.avkastning - r.indeks), f: r => r.avkastning - r.indeks}, {x: 1, t: "Største fall", n: 1, v: r => pst(r.fall)}, {x: 1, t: "Handler", n: 1, v: r => nf(r.handler)}, {x: 1, t: "Kurtasje", n: 1, v: r => nf(r.kurtasje)}], L, true)
     : el("p", {class: "sub"}, "Porteføljene opprettes når kursene er hentet."));
   if (r) {
     $("stratnavn").textContent = r.navn;
@@ -130,12 +138,36 @@ function tegnStrategier() {
   if (!h) return;
   const del = (x, t) => [el("h2", {}, `${t}: ${dag(x.fra)} til ${dag(x.til)}`), tabell([
     {t: "Strategi", v: r => r.navn}, {t: "Per år", n: 1, v: r => pst(r.aarlig)}, {t: "Mot OSEBX", n: 1, v: r => pst(r.mer_osebx), f: r => r.mer_osebx},
-    {t: "Første halvdel", n: 1, v: r => pst(r.forste)}, {t: "Andre halvdel", n: 1, v: r => pst(r.andre)}, {t: "Største fall", n: 1, v: r => pst(r.fall, 0)},
-    {t: "Slår tilfeldige", n: 1, v: r => nf(r.slaar_tilfeldig * 100) + " %"}, {t: "Handler per år", n: 1, v: r => nf(r.handler_aar)}], x.rader),
+    {x: 1, t: "Første halvdel", n: 1, v: r => pst(r.forste)}, {x: 1, t: "Andre halvdel", n: 1, v: r => pst(r.andre)}, {x: 1, t: "Største fall", n: 1, v: r => pst(r.fall, 0)},
+    {t: "Slår tilfeldige", n: 1, v: r => nf(r.slaar_tilfeldig * 100) + "\u00a0%"}, {x: 1, t: "Handler per år", n: 1, v: r => nf(r.handler_aar)}], x.rader),
     el("p", {class: "sub"}, `OSEBX ${pst(x.osebx)} per år, største fall ${pst(x.osebx_fall, 0)}. Tilfeldige porteføljer: median ${pst(x.tilfeldig_median)} per år, de beste 10 % over ${pst(x.tilfeldig_90)}.`)];
   $("historisk").replaceChildren(el("h2", {}, "Historisk test"),
     el("p", {class: "merk"}, "Tallene er for pene. Utvalget er aksjer som finnes i dag, så selskaper som er kjøpt opp eller gått konkurs mangler. Se derfor på kolonnen «Slår tilfeldige», ikke bare på avkastningen. Når ni strategier testes samtidig, kan den beste lett nå over 90 % ved ren flaks."),
     ...del(h.lang, "Lang periode, bare kurs og utbytte"), ...del(h.kort, "Kort periode, også regnskapstall"));
+}
+
+function tegnOrdre() {
+  const b = $("ordre");
+  if (!O) return b.replaceChildren(el("p", {class: "sub"}, "Henter …"));
+  const velger = el("select", {"aria-label": "Strategi", onchange: e => gjor(() => api("innstilling", {tekst: "strategi " + e.target.value}), "Ny ordreliste er laget")},
+    ...[["behold", "Kjøp og behold"], ["momentum", "Momentum"], ["motstrom", "Motstrøm"], ["rolig", "Lav risiko"], ["utbytte", "Utbytte"], ["verdi", "Verdi"], ["kvalitet", "Kvalitet"], ["kombinert", "Kombinert"], ["trend", "Trend"]].map(([v, t]) => el("option", v === O.strategi ? {value: v, selected: ""} : {value: v}, t)));
+  const ut = [el("div", {class: "ordretopp"}, el("label", {}, "Strategi ", velger), O.plan ? el("span", {class: "sub"}, `Valgt ${dag(O.plan)}`) : null)];
+  if (O.utkast) ut.push(el("div", {class: "merk"}, el("b", {}, "Utkast. Strategien har ikke bestått alle kravene ennå"), el("ul", {class: "krav"}, ...O.krav.map(k => el("li", {}, `${k.ok ? "✓" : "✗"} ${k.krav}${k.verdi ? ` (${k.verdi.replace(" ", "\u00a0")})` : ""}`)))));
+  if (O.stopp) ut.push(el("div", {class: "merk"}, el("p", {}, "Nye kjøp er stoppet fordi porteføljen er ned over 40 % fra toppen."), el("button", {class: "ramme", onclick: () => gjor(() => api("ordre", {bekreft: true}), "Strategien er bekreftet")}, "Jeg vil fortsette med strategien")));
+  if (!S.transaksjoner.length) ut.push(el("p", {}, "Registrer innskuddet ditt først, så lages ordrene."));
+  else if (!O.plan) ut.push(el("p", {}, "Ordrelisten lages når kursene er hentet."));
+  else if (!O.ordre.length) ut.push(el("p", {}, "Ingen ordre. Porteføljen følger strategien."));
+  ut.push(...O.ordre.map((o, i) => el("article", {class: "ordre" + (i === valgt ? " valgt" : ""), onclick: () => { valgt = i; tegn(); }},
+    el("div", {class: "hode"}, el("b", {}, `${TYPE[o.type]} ${o.navn}`), el("span", {class: "sub"}, o.ticker), o.status === "sendt" ? el("span", {class: "sendt"}, "Lagt inn") : null),
+    el("dl", {}, ...[["Antall", nf(o.antall)], ["Limitkurs", nf(o.limit, 2)], [o.type === "KJOP" ? "Å betale" : "Du får", kr(o.belop)], ["Kurtasje", kr(o.kurtasje)]].map(([a, v]) => el("div", {}, el("dt", {}, a), el("dd", {}, v)))),
+    el("p", {}, o.grunn + "."), o.risiko.length ? el("p", {class: "sub"}, "Risiko: " + o.risiko.join(". ") + ".") : null,
+    el("div", {class: "knapper"}, el("button", {class: "ramme hoved", onclick: e => { e.stopPropagation(); valgt = i; godkjennOrdre(o); }}, i === valgt ? el("kbd", {}, "G") : null, o.status === "sendt" ? " Bokfør" : " Godkjenn"),
+      el("button", {class: "ramme", onclick: e => { e.stopPropagation(); valgt = i; avvisOrdre(o); }}, i === valgt ? el("kbd", {}, "A") : null, o.status === "sendt" ? " Ikke gjennomført" : " Avvis")))));
+  if (O.ordre.length) ut.push(el("p", {class: "sub"}, `Samlet kurtasje ${kr(O.kurtasje)}. Kontanter etterpå ${kr(O.kontanter_etter)}. Limitkursen er 0,5 % fra siste sluttkurs. Selg først, så er pengene klare til kjøpene.`));
+  ut.push(...O.merknader.map(m => el("p", {class: "varsel"}, "⚠ " + m)));
+  if (O.plan) ut.push(el("button", {class: "ramme", onclick: () => gjor(() => api("ordre", {nullstill: true}), "Avviste ordre er hentet tilbake")}, "Hent tilbake avviste"));
+  b.replaceChildren(...ut);
+  document.querySelector("article.valgt")?.scrollIntoView({block: "nearest"});
 }
 
 function tegnRapport() {
@@ -161,8 +193,8 @@ function tegnRapport() {
 }
 function skriv(t) { const k = $("kommando"); k.value = t; k.focus(); k.setSelectionRange(t.length, t.length); tolk(); }
 const kjop = r => skriv(`k ${r.ticker} `);
-const HINT = "K kjøp, S selg, eller lim inn flere linjer. ? viser alt";
-function vink(t, k = "hint") { $("forhand").replaceChildren(el("span", {class: k}, t)); }
+const HINT = matchMedia("(pointer:coarse)").matches ? "Trykk Kjøp eller Selg, eller skriv" : "K kjøp, S selg, eller lim inn flere linjer. ? viser alt";
+function vink(t, k = "hint") { $("lagreknapp").hidden = !(rader || melding?.lagres); $("forhand").replaceChildren(el("span", {class: k}, t)); }
 function tolk() {
   clearTimeout(tolkTid); rader = melding = null;
   const nr = ++tolkNr, tekst = $("kommando").value;
@@ -177,6 +209,7 @@ function tolk() {
       $("forhand").replaceChildren(...rader.slice(0, 12).flatMap(x => [el("div", {}, `${TYPE[x.type]} ` + (x.antall ? `${nf(x.antall)} ${x.ticker} à ${nf(x.kurs, 2)}, kurtasje ${nf(x.kurtasje, 2)}, ${x.type === "KJOP" ? "betaler" : "mottar"} ${nf(x.belop, 2)} kr` : `${x.ticker || ""} ${nf(x.belop, 2)} kr`) + `, ${dag(x.dato)}`),
         ...x.varsler.map(v => el("div", {class: "varsel"}, "⚠ " + v))]), rader.length > 12 ? el("div", {}, `… og ${rader.length - 12} til`) : "",
         el("div", {class: "hint"}, `Kontanter etterpå: ${nf(r.kontanter_etter, 2)} kr. Enter lagrer`));
+      $("lagreknapp").hidden = false;
     } catch (e) { if (nr === tolkNr) vink(e.message, "feil"); }
   }, 120);
 }
@@ -192,15 +225,29 @@ async function lagre() {
 }
 const utbytte = godkjenn => { const u = S.utbytteforslag[0]; if (u) gjor(() => api("utbytte", {ticker: u.ticker, exdato: u.exdato, godkjenn}), godkjenn ? "Utbytte bokført. U angrer" : "Utbytte avvist"); };
 const endreUtbytte = () => { const u = S.utbytteforslag[0]; if (u) skriv(`utb ${u.ticker} ${String(u.belop).replace(".", ",")} ${u.dato}`); };
-async function last() { S = await api("tilstand"); if (vis === "strategier" || P) P = await api("strategier"); if (vis === "rapport" || R) R = await api("rapport"); tegn(); }
-function bytt(v) { vis = v; valgt = 0; tegn(); if (v === "strategier") last().catch(e => vink(e.message, "feil"));
+function slett(r) {
+  if (slettId !== r.id) { slettId = r.id; return vink(`Trykk igjen for å slette ${TYPE[r.type].toLowerCase()} ${r.ticker || ""} ${dag(r.dato)}`, "varsel"); }
+  slettId = null; return gjor(() => api("slett", {id: r.id}), "Slettet");
+}
+const settOrdre = (o, status, tekst) => gjor(() => api("ordre", {ticker: o.ticker, status}), tekst);
+async function godkjennOrdre(o = O?.ordre[valgt]) {
+  if (!o) return;
+  if (o.status === "sendt") return skriv(`${o.type === "KJOP" ? "k" : "s"} ${o.ticker} ${tilTall(o.antall)} ${tilTall(o.limit)}`);
+  let kopiert = false;
+  try { await navigator.clipboard.writeText(o.ticker); kopiert = true; } catch { /* mangler tilgang til utklippstavlen */ }
+  await settOrdre(o, "sendt", `Legg ordren inn i SpareBank 1${kopiert ? ` (${o.ticker} er kopiert)` : ""}. Bokfør når den er gjennomført`);
+}
+const avvisOrdre = (o = O?.ordre[valgt]) => o && settOrdre(o, o.status === "sendt" ? "forslag" : "avvist", o.status === "sendt" ? "Ordren er tilbake som forslag" : "Avvist");
+const tilTall = n => String(n).replace(".", ",");
+async function last() { S = await api("tilstand"); if (vis === "strategier" || P) P = await api("strategier"); if (vis === "rapport" || R) R = await api("rapport"); if (vis === "ordre") O = await api("ordre"); tegn(); }
+function bytt(v) { vis = v; valgt = 0; apen = false; scrollTo(0, 0); tegn(); if (v === "strategier" || v === "ordre") last().catch(e => vink(e.message, "feil"));
   if (v === "rapport") last().then(() => S.usett && api("sett", {})).then(() => { S.usett = 0; }).catch(e => vink(e.message, "feil")); }
 
 const TASTER = {
   "/": ["Skriv", () => $("kommando").focus()],
-  k: ["Kjøp valgt aksje", () => liste()[valgt]?.ticker && vis !== "historikk" ? kjop(liste()[valgt]) : skriv("k ")],
+  k: ["Kjøp valgt aksje", () => liste()[valgt]?.ticker && ["portefolje", "kurser"].includes(vis) ? kjop(liste()[valgt]) : skriv("k ")],
   s: ["Selg valgt aksje", () => skriv(vis === "portefolje" && S.beholdning[valgt] ? `s ${S.beholdning[valgt].ticker} alt ` : "s ")],
-  g: ["Bokfør foreslått utbytte", () => utbytte(true)], e: ["Endre utbyttebeløp", endreUtbytte], a: ["Avvis utbytte", () => utbytte(false)],
+  g: ["Godkjenn ordre eller utbytte", () => vis === "ordre" ? godkjennOrdre() : utbytte(true)], e: ["Endre utbyttebeløp", endreUtbytte], a: ["Avvis ordre eller utbytte", () => vis === "ordre" ? avvisOrdre() : utbytte(false)],
   u: ["Angre siste transaksjon", () => gjor(() => api("angre", {}), "Angret")],
   o: ["Oppdater kurser nå", () => { vink("Henter kurser …"); gjor(() => api("oppdater", {}), "Kursene er oppdatert"); }],
   l: ["Legg til aksje", () => { bytt("kurser"); $("sok").focus(); }],
@@ -214,19 +261,21 @@ document.addEventListener("keydown", e => {
   if (felt) return;
   const t = e.key.length === 1 ? e.key.toLowerCase() : e.key;
   if (t === "Delete" && vis === "historikk" && S.transaksjoner[valgt]) {
-    const r = S.transaksjoner[valgt];
-    if (slettId !== r.id) { slettId = r.id; return vink(`Trykk Delete igjen for å slette ${TYPE[r.type].toLowerCase()} ${r.ticker || ""} ${dag(r.dato)}`, "varsel"); }
-    slettId = null; return gjor(() => api("slett", {id: r.id}), "Slettet");
+    return slett(S.transaksjoner[valgt]);
   }
   slettId = null;
   if (VIS[+t - 1]) bytt(VIS[+t - 1]);
   else if (t === "ArrowDown" || t === "ArrowUp") { valgt += t === "ArrowDown" ? 1 : -1; tegn(); }
-  else if (t === "Enter" && !e.target.matches("button,a") && vis !== "historikk" && liste()[valgt]?.ticker) kjop(liste()[valgt]);
+  else if (t === "Enter" && !e.target.matches("button,a") && ["portefolje", "kurser"].includes(vis) && liste()[valgt]?.ticker) kjop(liste()[valgt]);
   else if (TASTER[t]) TASTER[t][1]();
   else return;
   e.preventDefault();
 });
 $("kommando").addEventListener("input", tolk);
+$("lagreknapp").addEventListener("click", () => lagre());
+$("angreknapp").addEventListener("click", TASTER.u[1]);
+document.querySelectorAll("[data-skriv]").forEach(b => b.addEventListener("click", () => skriv(b.dataset.skriv)));
+MOBIL.addEventListener("change", () => tegn());
 $("kommando").addEventListener("keydown", e => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); lagre(); } });
 $("sok").addEventListener("input", () => {
   clearTimeout(sokTid); const q = $("sok").value.trim(), nr = ++sokNr;
@@ -245,8 +294,8 @@ async function leggTil(x) {
 document.querySelectorAll("[data-vis]").forEach(b => b.addEventListener("click", () => bytt(b.dataset.vis)));
 $("hjelpknapp").addEventListener("click", () => $("hjelp").showModal());
 const par = (id, p) => $(id).append(...p.flatMap(([a, b]) => [el("dt", {}, a), el("dd", {}, b)]));
-par("taster", [["1 2 3 4 5", "Bytt visning"], ["↑ ↓", "Velg rad"], ...Object.entries(TASTER).map(([k, v]) => [k.toUpperCase(), v[0]]), ["Delete", "Slett valgt transaksjon (to trykk)"], ["Esc", "Tøm feltet"]]);
-par("skriv", [["k EQNR 30 384,50", "Kjøp 30 til kurs 384,50"], ["k EQNR 12000kr", "Kjøp for inntil 12 000 kr med kurtasje"], ["s DNB alt", "Selg alt til siste sluttkurs"], ["… 22.12.2026 g79", "Annen dato og kurtasje"], ["innskudd 5000", "Innskudd (også uttak)"], ["utb DNB 450", "Utbytte"], ["avstem 4210 95800", "Sammenlign kontanter og aksjer med banken"], ["kurtasje 79", "Endre minstekurtasje"]]);
+par("taster", [["1 2 3 4 5 6", "Bytt visning"], ["↑ ↓", "Velg rad"], ...Object.entries(TASTER).map(([k, v]) => [k.toUpperCase(), v[0]]), ["Delete", "Slett valgt transaksjon (to trykk)"], ["Esc", "Tøm feltet"]]);
+par("skriv", [["k EQNR 30 384,50", "Kjøp 30 til kurs 384,50"], ["k EQNR 12000kr", "Kjøp for inntil 12 000 kr med kurtasje"], ["s DNB alt", "Selg alt til siste sluttkurs"], ["… 22.12.2026 g79", "Annen dato og kurtasje"], ["innskudd 5000", "Innskudd (også uttak)"], ["utb DNB 450", "Utbytte"], ["avstem 4210 95800", "Sammenlign kontanter og aksjer med banken"], ["kurtasje 79", "Endre minstekurtasje"], ["strategi verdi", "Bytt strategi for ordrelisten"], ["mobil pc.tail1.ts.net", "Tillat mobil via Tailscale"]]);
 window.addEventListener("resize", () => S && tegn());
 vink(HINT);
 (async () => {

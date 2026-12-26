@@ -33,3 +33,19 @@ dialog{border:1px solid var(--strek);border-radius:10px;background:var(--flate);
 #ukesrapport .ledd{font-size:22px;line-height:1.35;margin:4px 0 8px;max-width:34ch}#varselliste{list-style:none;padding:0;margin:0}#varselliste li{padding:8px 0;border-bottom:1px solid var(--strek)}#varselliste small{display:block;color:var(--svak)}
 #uker button{display:block;width:100%;text-align:left}#uker button[aria-current=true]{background:var(--valgt);font-weight:600}#drift button{border-color:var(--strek);margin:0 6px 6px 0}
 @media(max-width:900px){.rapp{grid-template-columns:1fr}}
+.kort,#hurtig,#lagreknapp{display:none}
+button.ramme{border-color:var(--strek);background:var(--flate)}button.hoved{background:var(--s1);border-color:var(--s1);color:#fff}button.hoved kbd{background:none;color:inherit;border-color:#fff8}
+.ordretopp{display:flex;gap:16px;align-items:center;margin:12px 0}select{font:inherit;color:inherit;background:var(--flate);border:1px solid var(--strek);border-radius:6px;padding:6px 10px}
+.krav{margin:6px 0;padding:0;list-style:none}.ordre{background:var(--flate);border:1px solid var(--strek);border-radius:8px;padding:14px 16px;margin:12px 0}.ordre.valgt{border-color:var(--s1)}
+.ordre .hode{display:flex;gap:10px;align-items:baseline;font-size:17px}.ordre .sendt{margin-left:auto;font-size:13px;color:var(--opp);font-weight:600}.ordre dl{display:grid;grid-template-columns:repeat(4,auto);justify-content:start;gap:6px 36px;margin:10px 0}
+.ordre dt{font:13px "Segoe UI",system-ui,sans-serif;color:var(--svak)}.ordre dd{font-size:18px;font-weight:600;font-variant-numeric:tabular-nums}.ordre p{margin:4px 0}.knapper{display:flex;gap:8px;margin-top:10px}
+@media(max-width:760px){
+body{padding-bottom:calc(72px + env(safe-area-inset-bottom))}header,#linje,main{padding-left:16px;padding-right:16px}header{padding-top:max(12px,env(safe-area-inset-top));gap:10px}
+.lang,kbd,#hjelpknapp{display:none}.kort{display:inline}#status{margin:0}
+nav{position:fixed;z-index:5;left:0;right:0;bottom:0;display:grid;grid-template-columns:repeat(6,1fr);gap:0;background:var(--flate);border-top:1px solid var(--strek);padding-bottom:env(safe-area-inset-bottom)}
+nav button{position:relative;min-height:54px;padding:4px 0;font-size:12px;border:0;border-radius:0;color:var(--svak)}nav button[aria-current=true]{color:var(--s1);background:none;box-shadow:inset 0 2px var(--s1)}#usett{position:absolute;top:4px;right:6px}
+#linje label{display:none}#hurtig{display:flex;gap:6px;overflow-x:auto;padding-bottom:8px}#hurtig button{flex:none;min-height:44px;border-color:var(--strek);background:var(--flate)}
+#lagreknapp:not([hidden]){display:block;width:100%;min-height:48px;background:var(--s1);color:#fff;font-weight:600;margin:4px 0 8px}
+#tall{grid-template-columns:1fr 1fr;gap:14px}#tall div:first-child{grid-column:1/-1}.x{display:none}th,td{padding:12px 8px}td.n{white-space:nowrap}td small{display:block;margin:0}.detalj td{padding-top:0;background:var(--valgt)}.detalj dt{font:13px "Segoe UI",system-ui,sans-serif;color:var(--svak)}.detalj dl{margin-bottom:8px}
+.detalj button,.ordre button,#drift button,#forslag button,button.ramme{min-height:44px;border-color:var(--strek);background:var(--flate);margin-right:6px}.ordre button.hoved{background:var(--s1)}.knapper button{flex:1;margin:0}.ordre dl{grid-template-columns:1fr 1fr;gap:8px}
+#forslag .f{flex-wrap:wrap}#forslag .f span{flex:1 0 100%}#uker button{min-height:44px}select{min-height:44px;font-size:16px}}

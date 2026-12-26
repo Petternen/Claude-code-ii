@@ -19,7 +19,22 @@ Første gang står `innskudd 100000` klart. Trykk Enter. Trykk `?` for alle tast
 - Kurtasje er satt til 0,05 %, minimum 95 kr. Endre med `kurtasje 79`.
 - Tabeller fra banken kan limes inn. Tolkningen er ikke prøvd mot en ekte fil fra SpareBank 1.
 - Kopi av databasen lagres daglig i `data/backup`, de siste 30 beholdes.
-- Appen gir ikke kjøps- eller salgsråd ennå. Se `PLAN.md`.
+
+## Ordre (tast 6)
+
+Viser hva som må kjøpes og selges for å følge valgt strategi. `G` godkjenner og kopierer ticker, `G` igjen bokfører, `A` avviser.
+Listen er merket som utkast til strategien har bestått kravene i `PLAN.md`. Appen sender aldri ordre til banken.
+
+## Mobil
+
+Appen kjører på PC-en, og telefonen kobler seg til privat gjennom Tailscale. PC-en må være på.
+
+1. Installer Tailscale på PC og telefon med samme konto.
+2. Kjør `tailscale serve --bg 8765` på PC-en. Den viser en adresse som slutter på `.ts.net`.
+3. Skriv `mobil <adressen uten https://>` i appen på PC-en og trykk Enter.
+4. Åpne adressen på telefonen og velg «Legg til på Hjem-skjerm».
+
+Alle enheter på din Tailscale-konto får tilgang. Ikke bruk `tailscale funnel`, som åpner for hele internett. Slå av med `mobil av`.
 
 ## Rapport og varsler (tast 5)
 

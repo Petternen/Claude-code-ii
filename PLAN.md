@@ -53,7 +53,7 @@ Varsler: resultatvarsel, emisjon, utbyttekutt, oppkjøpsbud, handelsstans og kur
 | Fase | Leveranse | Ferdig når |
 |---|---|---|
 | 1 (bygget) | Import av beholdning, kurser, oversikt | Tallene stemmer med SpareBank 1 |
-| 2 | Regelmotor og ordreliste | Tester er grønne |
+| 2 (bygget) | Regelmotor og ordreliste | Tester er grønne |
 | 3 (delvis) | Historisk test med kostnader | Testet på data den ikke er tilpasset, inkludert avnoterte selskaper |
 | 4 | Børsmeldinger og AI-analyse | Alle påstander har kilde |
 | 5 (bygget) | Ukesrapport og varsler | Fire uker stabil drift |
@@ -92,7 +92,7 @@ Kjente svakheter: avnoterte selskaper mangler, regnskapstall finnes bare for fir
 
 ## Teknikk
 
-Python og SQLite, lokal webapp styrt fra tastatur. Datakilder ligger bak et felles grensesnitt, så de kan byttes.
+Python og SQLite, lokal webapp styrt fra tastatur på PC og med trykk på mobil. Datakilder ligger bak et felles grensesnitt, så de kan byttes.
 
 ## Uavklart
 
