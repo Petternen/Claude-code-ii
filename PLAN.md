@@ -54,10 +54,10 @@ Varsler: resultatvarsel, emisjon, utbyttekutt, oppkjøpsbud, handelsstans og kur
 |---|---|---|
 | 1 (bygget) | Import av beholdning, kurser, oversikt | Tallene stemmer med SpareBank 1 |
 | 2 | Regelmotor og ordreliste | Tester er grønne |
-| 3 | Historisk test med kostnader | Testet på data den ikke er tilpasset, inkludert avnoterte selskaper |
+| 3 (delvis) | Historisk test med kostnader | Testet på data den ikke er tilpasset, inkludert avnoterte selskaper |
 | 4 | Børsmeldinger og AI-analyse | Alle påstander har kilde |
 | 5 | Ukesrapport og varsler | Fire uker stabil drift |
-| 6 | Papirhandel i 3-6 måneder | Eier godkjenner bruk med ekte penger |
+| 6 (startet) | Papirhandel i 3-6 måneder | Eier godkjenner bruk med ekte penger |
 
 Hvis strategien ikke slår OSEBX etter kostnader i fase 3, anbefales indeksfond som kjerne.
 
@@ -75,6 +75,20 @@ Prognosen er en sannsynlighet, ikke et kursmål: «58 % sjanse for å slå OSEBX
 8. Alle prognoser låses med dato og måles i appen.
 
 Feilkilde: dagens indeksliste mangler selskaper som falt ut. En test på bare disse blir for god.
+
+## Strategitest
+
+Ti strategier handler fiktivt med samme kapital, kurtasje (0,05 %, minimum 95 kr) og antatt spread (0,15 % per handel).
+Reglene endres ikke underveis. Nye ideer blir nye strategier med egen startdato.
+
+Krav for å anbefale en strategi med ekte penger:
+
+1. Slår minst 90 % av tilfeldige porteføljer i historisk test.
+2. Slår OSEBX i begge halvdeler av testperioden.
+3. Oppfører seg som ventet i minst 6 måneder med papirhandel.
+4. Største fall er innenfor 50 %.
+
+Kjente svakheter: avnoterte selskaper mangler, regnskapstall finnes bare for fire år, og emisjoner kan være feil justert hos kilden.
 
 ## Teknikk
 

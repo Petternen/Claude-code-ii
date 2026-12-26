@@ -21,4 +21,11 @@ Første gang står `innskudd 100000` klart. Trykk Enter. Trykk `?` for alle tast
 - Kopi av databasen lagres daglig i `data/backup`, de siste 30 beholdes.
 - Appen gir ikke kjøps- eller salgsråd ennå. Se `PLAN.md`.
 
+## Strategier (tast 4)
+
+Ti fiktive porteføljer på 100 000 kr. Startvalgene ligger låst i `radgiver/startvalg.json`. Første handel er til sluttkurs
+første børsdag etter 23.12.2026. Appen tar igjen dagene den har vært lukket, bare med data som var kjent den enkelte dagen.
+
+Historisk test på nytt: `python -m radgiver.historisk`. Slett `data/historikk.pickle` først for å hente ferske data.
+
 Tester: `python -m unittest`

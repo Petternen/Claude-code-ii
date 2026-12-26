@@ -8,7 +8,7 @@ from pathlib import Path
 from unittest import mock
 
 from radgiver import marked, server
-from radgiver.db import Database
+from radgiver.db import UNIVERS, Database
 from radgiver.kommando import Tolk, tall
 from radgiver.portefolje import Feil, historikk, risiko, spill_av, storste_fall, utbytteforslag
 
@@ -143,7 +143,7 @@ class Yahoo(unittest.TestCase):
     def test_tolker_svar_og_hopper_over_hull(self):
         svar = {"chart": {"result": [{"meta": {"currency": "NOK", "gmtoffset": 3600}, "timestamp": [1766476800, 1766563200],
                 "indicators": {"quote": [{"close": [None, 10.0]}]}, "events": {"splits": {"x": {"date": 1766563200, "numerator": 5, "denominator": 1}}}}]}}
-        self.assertEqual(marked.tolk(svar), {"kurs": [("2025-12-24", 10.0)], "utbytte": [], "splitt": [("2025-12-24", 5.0)]})
+        self.assertEqual(marked.tolk(svar), {"kurs": [("2025-12-24", 10.0)], "volum": [], "utbytte": [], "splitt": [("2025-12-24", 5.0)]})
         svar["chart"]["result"][0]["meta"]["currency"] = "USD"
         with self.assertRaises(ValueError):
             marked.tolk(svar)
@@ -153,7 +153,7 @@ class Yahoo(unittest.TestCase):
             db = Database(Path(m) / "t.db")
             db.lagre_marked("DNB", {"kurs": [("2026-01-01", 1.0)], "utbytte": [], "splitt": []})
             with mock.patch.object(marked, "hent_kurser", side_effect=OSError("nede")):
-                self.assertEqual(len(marked.oppdater(db)), 25)
+                self.assertEqual(len(marked.oppdater(db)), len(UNIVERS) + 1)
             self.assertEqual(db.kurser()["DNB"], {"2026-01-01": 1.0})
 
 

@@ -11,7 +11,7 @@ import webbrowser
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
-from . import marked
+from . import marked, papir
 from .db import INDEKS, Database
 from .kommando import Tolk, tall
 from .portefolje import (MAKS_AKSJE, MAKS_SEKTOR, Feil, Kursoppslag, endring, historikk, risiko, spill_av,
@@ -103,7 +103,15 @@ class App:
 
     def oppdater(self):
         with self.henter:
-            return marked.oppdater(self.db)
+            feil = marked.oppdater(self.db)
+            try:
+                marked.oppdater_regnskap(self.db)
+            except (OSError, KeyError, ValueError) as e:
+                feil.append(f"Regnskapstall: {e}")
+                self.db.sett("feil", json.dumps(feil))
+            with self.laas:
+                papir.kjor(self.db)
+            return feil
 
     def post(self, sti, d):
         db = self.db
@@ -208,6 +216,8 @@ def lag_handler(app, port):
                     self.svar(200, (WEB / navn).read_text(encoding="utf-8"), typ)
                 elif u.path == "/api/tilstand":
                     self.svar(200, tilstand(app.db))
+                elif u.path == "/api/strategier":
+                    self.svar(200, papir.oversikt(app.db))
                 elif u.path == "/api/sok":
                     self.svar(200, marked.sok(urllib.parse.parse_qs(u.query).get("q", [""])[0]))
                 elif u.path == "/api/eksport.csv":

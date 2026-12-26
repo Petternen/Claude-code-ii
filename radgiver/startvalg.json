@@ -1,0 +1,105 @@
+{
+ "besluttet": "2026-12-23",
+ "valg": {
+  "behold": [
+   "EQNR",
+   "DNB",
+   "FRO",
+   "KOG",
+   "AKRBP",
+   "NHY",
+   "VAR",
+   "MOWI"
+  ],
+  "momentum": [
+   "IDEX",
+   "FRO",
+   "OKEA",
+   "CMBTO",
+   "HAUTO",
+   "EQNR",
+   "SUBC",
+   "B2I"
+  ],
+  "motstrom": [
+   "PARB",
+   "NHY",
+   "NEL",
+   "PHO",
+   "GSF",
+   "AKSO",
+   "TOM",
+   "KIT"
+  ],
+  "rolig": [
+   "DNB",
+   "MING",
+   "ENTRA",
+   "VEI",
+   "SB1NO",
+   "AFG",
+   "EPR",
+   "ORK"
+  ],
+  "utbytte": [
+   "FRO",
+   "PARB",
+   "VAR",
+   "CMBTO",
+   "DOFG",
+   "WAWI",
+   "AKRBP",
+   "B2I"
+  ],
+  "verdi": [
+   "GSF",
+   "NONG",
+   "MPCC",
+   "PNOR",
+   "ODF",
+   "MING",
+   "SPOL",
+   "YAR"
+  ],
+  "kvalitet": [
+   "MEDI",
+   "PNOR",
+   "VEI",
+   "AFG",
+   "BOUV",
+   "OKEA",
+   "KMAR",
+   "VAR"
+  ],
+  "kombinert": [
+   "NONG",
+   "MPCC",
+   "WWI",
+   "VEI",
+   "MING",
+   "SOFF",
+   "AKSO",
+   "DOFG"
+  ],
+  "trend": [
+   "EQNR",
+   "DNB",
+   "FRO",
+   "KOG",
+   "AKRBP",
+   "NHY",
+   "VAR",
+   "MOWI"
+  ],
+  "tilfeldig": [
+   "NYKD",
+   "MEDI",
+   "SCATC",
+   "NORCO",
+   "YAR",
+   "NHY",
+   "MING",
+   "HEX"
+  ]
+ }
+}

@@ -15,10 +15,10 @@ kbd{font:12px/1 Consolas,ui-monospace,monospace;color:var(--svak);border:1px sol
 main{padding-bottom:48px}h2{font-size:15px;margin:0 0 8px}
 #tall{display:grid;grid-template-columns:1.6fr 1fr 1fr 1fr;gap:24px;padding:12px 0 20px;border-bottom:1px solid var(--strek)}
 #tall span{display:block;font-size:13px;color:var(--svak)}#tall b{font-size:22px;font-weight:600}#tall div:first-child b{font-size:36px;line-height:1.15}
-#varsler{list-style:none;padding:0;margin:12px 0 0}#grafboks,#beholdning,.to{margin-top:24px}
-.tittel{display:flex;justify-content:space-between}#forklaring{display:flex;gap:16px;font-size:13px;color:var(--svak)}#forklaring i,.tips i{display:inline-block;width:14px;height:2px;vertical-align:middle;margin-right:6px}
-#graf{position:relative;background:var(--flate);border:1px solid var(--strek);border-radius:8px;padding:12px}#graf svg{display:block;width:100%;height:260px;overflow:visible}#graf p{margin:0;color:var(--svak)}
-#graf text{fill:var(--svak);font-size:12px}.tips{position:absolute;top:12px;pointer-events:none;background:var(--flate);border:1px solid var(--strek);border-radius:6px;padding:6px 10px;font-size:13px;white-space:nowrap;box-shadow:0 2px 8px #0002}.tips span{color:var(--svak)}
+#varsler{list-style:none;padding:0;margin:12px 0 0}#grafboks,#stratgrafboks,#stratvalg,#historisk,#beholdning,.to{margin-top:24px}
+.tittel{display:flex;justify-content:space-between}#forklaring,#stratforklaring{display:flex;gap:16px;font-size:13px;color:var(--svak)}#forklaring i,#stratforklaring i,.tips i{display:inline-block;width:14px;height:2px;vertical-align:middle;margin-right:6px}
+.graf{position:relative;background:var(--flate);border:1px solid var(--strek);border-radius:8px;padding:12px}.graf svg{display:block;width:100%;height:260px;overflow:visible}.graf p{margin:0;color:var(--svak)}
+.graf text{fill:var(--svak);font-size:12px}.tips{position:absolute;top:12px;pointer-events:none;background:var(--flate);border:1px solid var(--strek);border-radius:6px;padding:6px 10px;font-size:13px;white-space:nowrap;box-shadow:0 2px 8px #0002}.tips span{color:var(--svak)}
 table{width:100%;border-collapse:collapse;background:var(--flate);border:1px solid var(--strek)}th{font-size:13px;font-weight:500;color:var(--svak);text-align:left}
 th,td{padding:8px 12px;border-bottom:1px solid var(--strek)}.n{text-align:right;font-variant-numeric:tabular-nums}tr.valgt td{background:var(--valgt)}td small{color:var(--svak);margin-left:8px;font-size:13px}
 .to{display:grid;grid-template-columns:1fr 1fr;gap:32px}.stolpe{display:grid;grid-template-columns:100px 1fr 50px;gap:12px;align-items:center;padding:4px 0}.stolpe i{display:block;height:12px;background:var(--s1);border-radius:0 4px 4px 0}
@@ -27,3 +27,4 @@ dl{display:grid;grid-template-columns:auto 1fr;gap:6px 20px;margin:0}dd{margin:0
 .sok{display:block;font-size:13px;color:var(--svak);margin:4px 0 12px}#treff{margin-bottom:12px}
 dialog{border:1px solid var(--strek);border-radius:10px;background:var(--flate);color:inherit;padding:24px;max-width:640px}dialog::backdrop{background:#0006}dialog dl{margin-bottom:20px}dt{font-family:Consolas,ui-monospace,monospace}
 @media(max-width:760px){#tall,.to{grid-template-columns:1fr 1fr}.to{grid-template-columns:1fr}header{flex-wrap:wrap}main section>div{overflow-x:auto}}
+#historisk h2{margin-top:32px}.merk{border-left:3px solid var(--varsel);padding-left:12px;max-width:80ch}

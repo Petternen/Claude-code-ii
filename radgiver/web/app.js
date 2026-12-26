@@ -1,8 +1,8 @@
 "use strict";
 const $ = id => document.getElementById(id);
-const VIS = ["portefolje", "kurser", "historikk"];
+const VIS = ["portefolje", "kurser", "historikk", "strategier"];
 const TYPE = {INNSKUDD: "Innskudd", UTTAK: "Uttak", KJOP: "Kjøp", SALG: "Salg", UTBYTTE: "Utbytte"};
-let S = null, vis = "portefolje", valgt = 0, rader = null, melding = null, tolkNr = 0, tolkTid, sokTid, sokNr = 0, slettId = null;
+let S = null, P = null, vis = "portefolje", valgt = 0, rader = null, melding = null, tolkNr = 0, tolkTid, sokTid, sokNr = 0, slettId = null;
 
 const nf = (n, d = 0) => n.toLocaleString("nb-NO", {minimumFractionDigits: d, maximumFractionDigits: d});
 const kr = n => nf(n) + " kr";
@@ -31,7 +31,7 @@ function tabell(kol, data, velg, dobbel) {
     el("tbody", {}, ...data.map((r, i) => el("tr", {class: velg && i === valgt ? "valgt" : "", onclick: () => { if (velg) { valgt = i; tegn(); } }, ondblclick: () => dobbel && dobbel(r)},
       ...kol.map(k => { const v = k.v(r); return el("td", {class: (k.n ? "n " : "") + (k.f ? farge(k.f(r)) : "")}, ...(Array.isArray(v) ? v : [v])); })))));
 }
-const liste = () => vis === "portefolje" ? S.beholdning : vis === "kurser" ? S.kurser : S.transaksjoner;
+const liste = () => vis === "portefolje" ? S.beholdning : vis === "kurser" ? S.kurser : vis === "strategier" ? P?.strategier ?? [] : S.transaksjoner;
 
 function tegn() {
   if (!S) return;
@@ -40,7 +40,7 @@ function tegn() {
   $("demo").hidden = !S.demo;
   $("status").textContent = (S.kursdato ? `Kurser per ${dag(S.kursdato)}` : "Henter kurser …") + (S.feil.length ? `. ${S.feil.length} kunne ikke hentes` : "");
   $("status").title = S.feil.join("\n");
-  if (vis === "portefolje") tegnPortefolje(); else if (vis === "kurser") tegnKurser(); else tegnHistorikk();
+  if (vis === "portefolje") tegnPortefolje(); else if (vis === "kurser") tegnKurser(); else if (vis === "strategier") tegnStrategier(); else tegnHistorikk();
   document.querySelector("tr.valgt")?.scrollIntoView({block: "nearest"});
 }
 function tegnPortefolje() {
@@ -57,7 +57,7 @@ function tegnPortefolje() {
   $("forslag").replaceChildren(...(u ? [el("div", {class: "f"},
     el("span", {}, `Utbytte ${u.ticker}: ${nf(u.antall)} × ${nf(u.per_aksje, 2)} = ${nf(u.belop, 2)} kr, ex-dato ${dag(u.exdato)}` + (S.utbytteforslag.length > 1 ? ` (${S.utbytteforslag.length - 1} til)` : "")),
     el("button", {onclick: () => utbytte(true)}, el("kbd", {}, "G"), " Bokfør"), el("button", {onclick: endreUtbytte}, el("kbd", {}, "E"), " Endre beløp"), el("button", {onclick: () => utbytte(false)}, el("kbd", {}, "A"), " Avvis"))] : []));
-  if (!tom) tegnGraf();
+  if (!tom) tegnGraf(S.historikk, "graf", "forklaring", "Portefølje");
   $("beholdning").replaceChildren(...(S.beholdning.length ? [tabell([
     {t: "Aksje", v: r => [r.ticker, el("small", {}, r.navn)]}, {t: "Antall", n: 1, v: r => nf(r.antall)},
     {t: "Snitt inkl. kurtasje", n: 1, v: r => nf(r.snitt, 2)}, {t: "Kurs", n: 1, v: r => nf(r.kurs, 2)}, {t: "Siste dag", n: 1, v: r => pst(r.dag), f: r => r.dag},
@@ -70,9 +70,9 @@ function tegnPortefolje() {
     ...[["Årlig svingning", `${andel(r.volatilitet)} (OSEBX ${andel(r.indeksvol)})`], ["Følsomhet mot OSEBX (beta)", nf(r.beta, 2)], ["Største fall i perioden", pst(r.fall)]].flatMap(([a, b]) => [el("dt", {style: "font-family:inherit"}, a), el("dd", {class: "n"}, b)])),
     el("p", {}, `Beregnet som om du hadde eid dagens fordeling de siste ${r.dager} børsdagene. Fremtidige fall kan bli større.`)] : [el("p", {}, "For kort kurshistorikk til å beregne risiko.")]));
 }
-function tegnGraf() {
-  const H = S.historikk, boks = $("graf");
-  $("forklaring").replaceChildren(...[["Portefølje", "--s1"], ["OSEBX", "--s2"]].map(([t, f]) => el("span", {}, el("i", {style: `background:var(${f})`}), t)));
+function tegnGraf(H, id, forkl, navn) {
+  const boks = $(id);
+  $(forkl).replaceChildren(...[[navn, "--s1"], ["OSEBX", "--s2"]].map(([t, f]) => el("span", {}, el("i", {style: `background:var(${f})`}), t)));
   if (H.length < 2) { boks.replaceChildren(el("p", {}, "Grafen starter når det finnes to dager med verdier.")); return; }
   const B = boks.clientWidth - 26, Y = 260, v = 52, hh = 12, n = 24, NS = "http://www.w3.org/2000/svg";
   const s = (t, a, tx) => { const e = document.createElementNS(NS, t); for (const k in a) e.setAttribute(k, a[k]); if (tx) e.textContent = tx; return e; };
@@ -82,7 +82,7 @@ function tegnGraf() {
   lo = Math.floor(lo / steg) * steg; hi = Math.max(lo + steg, Math.ceil(hi / steg) * steg);
   const t0 = Date.parse(H[0].dato), t1 = Date.parse(H.at(-1).dato);
   const x = d => v + (Date.parse(d.dato) - t0) / (t1 - t0) * (B - v - hh), y = p => 8 + (hi - p) / (hi - lo) * (Y - 8 - n);
-  const svg = s("svg", {viewBox: `0 0 ${B} ${Y}`, role: "img", "aria-label": `Portefølje ${pst(H.at(-1).portefolje / 100 - 1)}, OSEBX ${H.at(-1).indeks == null ? "ukjent" : pst(H.at(-1).indeks / 100 - 1)}`});
+  const svg = s("svg", {viewBox: `0 0 ${B} ${Y}`, role: "img", "aria-label": `${navn} ${pst(H.at(-1).portefolje / 100 - 1)}, OSEBX ${H.at(-1).indeks == null ? "ukjent" : pst(H.at(-1).indeks / 100 - 1)}`});
   for (let i = 0; lo + i * steg <= hi + 1e-9; i++) { const p = lo + i * steg; svg.append(s("line", {x1: v, x2: B - hh, y1: y(p), y2: y(p), stroke: "var(--strek)"}), s("text", {x: v - 8, y: y(p) + 4, "text-anchor": "end"}, nf(p, steg < 1 ? 1 : 0) + " %")); }
   [0, .5, 1].forEach((a, i) => { if (H.length < 3 && i === 1) return; svg.append(s("text", {x: v + a * (B - v - hh), y: Y - 4, "text-anchor": ["start", "middle", "end"][i]}, dag(new Date(t0 + a * (t1 - t0)).toISOString().slice(0, 10)))); });
   for (const [k, f] of [["indeks", "--s2"], ["portefolje", "--s1"]]) { const p = H.filter(d => d[k] != null); svg.append(s("path", {d: p.map((d, i) => (i ? "L" : "M") + x(d).toFixed(1) + " " + y(d[k] - 100).toFixed(1)).join(""), fill: "none", stroke: `var(${f})`, "stroke-width": 2, "stroke-linejoin": "round"})); }
@@ -92,7 +92,7 @@ function tegnGraf() {
     const px = (e.clientX - svg.getBoundingClientRect().left) / svg.getBoundingClientRect().width * B;
     const d = H.reduce((a, b) => Math.abs(x(b) - px) < Math.abs(x(a) - px) ? b : a);
     sikte.setAttribute("x1", x(d)); sikte.setAttribute("x2", x(d)); sikte.setAttribute("visibility", "visible"); tips.hidden = false;
-    tips.replaceChildren(el("div", {}, dag(d.dato)), ...[["portefolje", "Portefølje", "--s1"], ["indeks", "OSEBX", "--s2"]].map(([k, t, f]) => el("div", {}, el("i", {style: `background:var(${f})`}), el("b", {}, d[k] == null ? "–" : pst(d[k] / 100 - 1)), " ", el("span", {}, t))), el("div", {}, el("b", {}, kr(d.verdi)), " ", el("span", {}, "verdi")));
+    tips.replaceChildren(el("div", {}, dag(d.dato)), ...[["portefolje", navn, "--s1"], ["indeks", "OSEBX", "--s2"]].map(([k, t, f]) => el("div", {}, el("i", {style: `background:var(${f})`}), el("b", {}, d[k] == null ? "–" : pst(d[k] / 100 - 1)), " ", el("span", {}, t))), el("div", {}, el("b", {}, kr(d.verdi)), " ", el("span", {}, "verdi")));
     tips.style.left = (x(d) > B / 2 ? x(d) - tips.offsetWidth : x(d) + 24) + "px";
   });
   svg.addEventListener("pointerleave", () => { sikte.setAttribute("visibility", "hidden"); tips.hidden = true; });
@@ -102,13 +102,39 @@ function tegnKurser() {
   $("kursliste").replaceChildren(tabell([
     {t: "Aksje", v: r => [r.ticker, el("small", {}, r.navn)]}, {t: "Sektor", v: r => r.sektor}, {t: "Aksjesparekonto", v: r => r.ask === 1 ? "Ja" : r.ask === 0 ? "Trolig ikke" : "Ikke sjekket"},
     {t: "Kurs", n: 1, v: r => r.kurs == null ? "–" : nf(r.kurs, 2)}, ...[["Siste dag", "dag"], ["1 md.", "m1"], ["3 md.", "m3"], ["12 md.", "m12"]].map(([t, k]) => ({t, n: 1, v: r => pst(r[k]), f: r => r[k]}))], S.kurser, true, kjop),
-    el("p", {class: "sub"}, "Kursendring uten utbytte. Listen er de 24 største i OSEBX per 30.09.2026, pluss aksjer du legger til."));
+    el("p", {class: "sub"}, "Kursendring uten utbytte. Trykk L for å legge til flere aksjer."));
 }
 function tegnHistorikk() {
   $("transer").replaceChildren(S.transaksjoner.length ? tabell([
     {t: "Dato", v: r => dag(r.dato)}, {t: "Type", v: r => TYPE[r.type]}, {t: "Aksje", v: r => r.ticker || ""}, {t: "Antall", n: 1, v: r => r.antall == null ? "" : nf(r.antall)},
     {t: "Kurs", n: 1, v: r => r.kurs == null ? "" : nf(r.kurs, 2)}, {t: "Kurtasje", n: 1, v: r => r.kurtasje ? nf(r.kurtasje, 2) : ""},
     {t: "Beløp", n: 1, v: r => (["KJOP", "UTTAK"].includes(r.type) ? "−" : "") + nf(r.belop, 2)}], S.transaksjoner, true) : el("p", {class: "sub"}, "Ingen transaksjoner ennå."));
+}
+const navnPaa = t => S.kurser.find(k => k.ticker === t)?.navn ?? t;
+function tegnStrategier() {
+  if (!P) return $("stratliste").replaceChildren(el("p", {class: "sub"}, "Henter …"));
+  const L = P.strategier, r = L[valgt];
+  $("stratinfo").textContent = `Fiktive porteføljer på ${kr(P.kapital)} hver. Valgene er låst fra ${dag(P.start)}, og appen handler og måler selv. Kurtasje og spread er trukket fra.`;
+  $("stratgrafboks").hidden = $("stratvalg").hidden = !r;
+  $("stratliste").replaceChildren(L.length ? tabell([
+    {t: "Strategi", v: r => [r.navn, el("small", {}, r.ide)]}, {t: "Verdi", n: 1, v: r => nf(r.verdi)}, {t: "Avkastning", n: 1, v: r => pst(r.avkastning), f: r => r.avkastning},
+    {t: "Mot OSEBX", n: 1, v: r => pst(r.avkastning - r.indeks), f: r => r.avkastning - r.indeks}, {t: "Største fall", n: 1, v: r => pst(r.fall)}, {t: "Handler", n: 1, v: r => nf(r.handler)}, {t: "Kurtasje", n: 1, v: r => nf(r.kurtasje)}], L, true)
+    : el("p", {class: "sub"}, "Porteføljene opprettes når kursene er hentet."));
+  if (r) {
+    $("stratnavn").textContent = r.navn;
+    tegnGraf(r.historikk, "stratgraf", "stratforklaring", r.navn);
+    $("stratvalg").replaceChildren(el("h2", {}, "Beslutninger"), ...r.valg.map((v, i) => el("p", {}, `${dag(v.dato)}${!i && r.venter ? " (handles neste børsdag)" : ""}: `, v.aksjer.map(navnPaa).join(", ") || "Bare kontanter")));
+  }
+  const h = P.historisk;
+  if (!h) return;
+  const del = (x, t) => [el("h2", {}, `${t}: ${dag(x.fra)} til ${dag(x.til)}`), tabell([
+    {t: "Strategi", v: r => r.navn}, {t: "Per år", n: 1, v: r => pst(r.aarlig)}, {t: "Mot OSEBX", n: 1, v: r => pst(r.mer_osebx), f: r => r.mer_osebx},
+    {t: "Første halvdel", n: 1, v: r => pst(r.forste)}, {t: "Andre halvdel", n: 1, v: r => pst(r.andre)}, {t: "Største fall", n: 1, v: r => pst(r.fall, 0)},
+    {t: "Slår tilfeldige", n: 1, v: r => nf(r.slaar_tilfeldig * 100) + " %"}, {t: "Handler per år", n: 1, v: r => nf(r.handler_aar)}], x.rader),
+    el("p", {class: "sub"}, `OSEBX ${pst(x.osebx)} per år, største fall ${pst(x.osebx_fall, 0)}. Tilfeldige porteføljer: median ${pst(x.tilfeldig_median)} per år, de beste 10 % over ${pst(x.tilfeldig_90)}.`)];
+  $("historisk").replaceChildren(el("h2", {}, "Historisk test"),
+    el("p", {class: "merk"}, "Tallene er for pene. Utvalget er aksjer som finnes i dag, så selskaper som er kjøpt opp eller gått konkurs mangler. Se derfor på kolonnen «Slår tilfeldige», ikke bare på avkastningen. Når ni strategier testes samtidig, kan den beste lett nå over 90 % ved ren flaks."),
+    ...del(h.lang, "Lang periode, bare kurs og utbytte"), ...del(h.kort, "Kort periode, også regnskapstall"));
 }
 
 function skriv(t) { const k = $("kommando"); k.value = t; k.focus(); k.setSelectionRange(t.length, t.length); tolk(); }
@@ -144,8 +170,8 @@ async function lagre() {
 }
 const utbytte = godkjenn => { const u = S.utbytteforslag[0]; if (u) gjor(() => api("utbytte", {ticker: u.ticker, exdato: u.exdato, godkjenn}), godkjenn ? "Utbytte bokført. U angrer" : "Utbytte avvist"); };
 const endreUtbytte = () => { const u = S.utbytteforslag[0]; if (u) skriv(`utb ${u.ticker} ${String(u.belop).replace(".", ",")} ${u.dato}`); };
-async function last() { S = await api("tilstand"); tegn(); }
-function bytt(v) { vis = v; valgt = 0; tegn(); }
+async function last() { S = await api("tilstand"); if (vis === "strategier" || P) P = await api("strategier"); tegn(); }
+function bytt(v) { vis = v; valgt = 0; tegn(); if (v === "strategier") last().catch(e => vink(e.message, "feil")); }
 
 const TASTER = {
   "/": ["Skriv", () => $("kommando").focus()],
@@ -171,7 +197,7 @@ document.addEventListener("keydown", e => {
   slettId = null;
   if (VIS[+t - 1]) bytt(VIS[+t - 1]);
   else if (t === "ArrowDown" || t === "ArrowUp") { valgt += t === "ArrowDown" ? 1 : -1; tegn(); }
-  else if (t === "Enter" && !e.target.matches("button,a") && vis !== "historikk" && liste()[valgt]) kjop(liste()[valgt]);
+  else if (t === "Enter" && !e.target.matches("button,a") && vis !== "historikk" && liste()[valgt]?.ticker) kjop(liste()[valgt]);
   else if (TASTER[t]) TASTER[t][1]();
   else return;
   e.preventDefault();
@@ -195,9 +221,9 @@ async function leggTil(x) {
 document.querySelectorAll("[data-vis]").forEach(b => b.addEventListener("click", () => bytt(b.dataset.vis)));
 $("hjelpknapp").addEventListener("click", () => $("hjelp").showModal());
 const par = (id, p) => $(id).append(...p.flatMap(([a, b]) => [el("dt", {}, a), el("dd", {}, b)]));
-par("taster", [["1 2 3", "Bytt visning"], ["↑ ↓", "Velg rad"], ...Object.entries(TASTER).map(([k, v]) => [k.toUpperCase(), v[0]]), ["Delete", "Slett valgt transaksjon (to trykk)"], ["Esc", "Tøm feltet"]]);
+par("taster", [["1 2 3 4", "Bytt visning"], ["↑ ↓", "Velg rad"], ...Object.entries(TASTER).map(([k, v]) => [k.toUpperCase(), v[0]]), ["Delete", "Slett valgt transaksjon (to trykk)"], ["Esc", "Tøm feltet"]]);
 par("skriv", [["k EQNR 30 384,50", "Kjøp 30 til kurs 384,50"], ["k EQNR 12000kr", "Kjøp for inntil 12 000 kr med kurtasje"], ["s DNB alt", "Selg alt til siste sluttkurs"], ["… 22.12.2026 g79", "Annen dato og kurtasje"], ["innskudd 5000", "Innskudd (også uttak)"], ["utb DNB 450", "Utbytte"], ["avstem 4210 95800", "Sammenlign kontanter og aksjer med banken"], ["kurtasje 79", "Endre minstekurtasje"]]);
-window.addEventListener("resize", () => S && vis === "portefolje" && S.transaksjoner.length && tegnGraf());
+window.addEventListener("resize", () => S && tegn());
 vink(HINT);
 (async () => {
   try { await last(); } catch (e) { return vink(e.message, "feil"); }
