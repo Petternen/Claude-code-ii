@@ -198,12 +198,28 @@ class Server(MedDatabase):
         s = self.kall("/api/tilstand")[1]
         self.assertAlmostEqual(s["total"], 99905)
         self.assertEqual(s["beholdning"][0]["antall"], 40)
-        self.assertIn("EQNR er 15 %".replace(" %", "%"), s["varsler"][0])
+        self.assertIn("EQNR er 15 %", s["varsler"][0])
         self.assertIn("Kontanter stemmer", self.kall("/api/tolk", {"tekst": f"avstem {100000 - 40 * 384 - 95}"})[1]["melding"])
         self.assertEqual(self.kall("/api/slett", {"id": 1})[0], 400)  # kjøpet trenger innskuddet
         self.assertIn("EQNR;40,0;384,0", self.kall("/api/eksport.csv")[1])
         self.assertEqual(self.kall("/api/angre", {})[0], 200)
         self.assertEqual(self.kall("/api/tilstand")[1]["total"], 100000)
+
+    def test_bokfor_alle_utbytter(self):
+        self.db.lagre_marked("EQNR", {"kurs": [], "utbytte": [("2026-05-13", 4.0), ("2026-08-13", 3.5)], "splitt": []})
+        for t in ("innskudd 100000 2.1.2026", "k EQNR 40 384 5.1.2026"):
+            rader = self.kall("/api/tolk", {"tekst": t})[1]["rader"]
+            self.assertEqual(self.kall("/api/lagre", {"rader": rader})[0], 200)
+        venter = self.kall("/api/tilstand")[1]["utbytteforslag"]
+        self.assertEqual([u["belop"] for u in venter], [160, 140])
+        feil = [venter[0], {**venter[1], "belop": 999}]
+        for alle in (feil, []):  # ingenting lagres når noe ikke stemmer med det som ble vist
+            self.assertEqual(self.kall("/api/utbytte", {"alle": alle})[0], 400)
+        self.assertEqual(len(self.kall("/api/tilstand")[1]["utbytteforslag"]), 2)
+        self.assertEqual(self.kall("/api/utbytte", {"alle": venter})[1], {"antall": 2})
+        s = self.kall("/api/tilstand")[1]
+        self.assertEqual((s["utbytteforslag"], s["utbytte"]), ([], 300))
+        self.assertEqual(self.kall("/api/utbytte", {"alle": venter})[0], 400)  # kan ikke bokføres to ganger
 
     def test_avviser_andre_nettsider(self):
         self.assertEqual(self.kall("/api/angre", {}, Origin="http://ond.example")[0], 403)

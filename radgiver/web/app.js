@@ -17,6 +17,18 @@ function el(tag, attr = {}, ...barn) {
   e.append(...barn.filter(b => b != null));
   return e;
 }
+/* Linjeikoner fra Lucide (ISC). Uten navn er ikonet bare pynt for skjermlesere. */
+const IKON = {varsel: "m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3M12 9v4M12 17h.01", ja: "M20 6 9 17l-5-5", nei: "M18 6 6 18M6 6l12 12", opp: "m5 12 7-7 7 7M12 19V5", ned: "M12 5v14M19 12l-7 7-7-7", flat: "M5 12h14",
+  uklar: "M2 12a10 10 0 1 0 20 0a10 10 0 1 0-20 0M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3M12 17h.01"};
+const NS = "http://www.w3.org/2000/svg";
+function ikon(n, navn) {
+  const s = document.createElementNS(NS, "svg"), p = document.createElementNS(NS, "path");
+  s.setAttribute("class", "ikon"); s.setAttribute("viewBox", "0 0 24 24"); p.setAttribute("d", IKON[n]);
+  navn ? (s.setAttribute("role", "img"), s.setAttribute("aria-label", navn)) : s.setAttribute("aria-hidden", "true");
+  s.append(p); return s;
+}
+const tett = t => t.replace(/ ?%/g, "\u00a0%");
+const advarsel = (t, tag = "p") => el(tag, {class: "varsel med"}, ikon("varsel"), el("span", {}, tett(t)));
 async function api(sti, data) {
   let r;
   try {
@@ -62,16 +74,17 @@ function tegnPortefolje() {
     boks("Avkastning", h ? pst(h.portefolje / 100 - 1) : "–", h ? farge(h.portefolje - 100) : "", h && h.indeks != null ? `OSEBX ${pst(h.indeks / 100 - 1)}` : null),
     boks("Kontanter", kr(S.kontanter), "", S.total ? andel(S.kontanter / S.total) : null),
     boks("Betalt kurtasje", kr(S.kurtasje), "", S.innskudd > 0 ? andel(S.kurtasje / S.innskudd) + " av innskudd" : null));
-  $("varsler").replaceChildren(...S.varsler.map(v => el("li", {class: "varsel"}, "⚠ " + v)));
+  $("varsler").replaceChildren(...S.varsler.map(v => advarsel(v, "li")));
   const u = S.utbytteforslag[0];
   $("forslag").replaceChildren(...(u ? [el("div", {class: "f"},
     el("span", {}, `Utbytte ${u.ticker}: ${nf(u.antall)} × ${nf(u.per_aksje, 2)} = ${nf(u.belop, 2)} kr, ex-dato ${dag(u.exdato)}` + (S.utbytteforslag.length > 1 ? ` (${S.utbytteforslag.length - 1} til)` : "")),
+    S.utbytteforslag.length > 1 ? el("button", {onclick: visSamlet}, el("kbd", {}, "Shift G"), ` Bokfør alle ${S.utbytteforslag.length}`) : null,
     el("button", {onclick: () => utbytte(true)}, el("kbd", {}, "G"), " Bokfør"), el("button", {onclick: endreUtbytte}, el("kbd", {}, "E"), " Endre beløp"), el("button", {onclick: () => utbytte(false)}, el("kbd", {}, "A"), " Avvis"))] : []));
   if (!tom) tegnGraf(S.historikk, "graf", "forklaring", "Portefølje");
   $("beholdning").replaceChildren(...(S.beholdning.length ? [tabell([
     {t: "Aksje", v: r => [r.ticker, el("small", {}, r.navn)]}, {x: 1, t: "Antall", n: 1, v: r => nf(r.antall)},
     {x: 1, t: "Snitt inkl. kurtasje", n: 1, v: r => nf(r.snitt, 2)}, {x: 1, t: "Kurs", n: 1, v: r => nf(r.kurs, 2)}, {x: 1, t: "Siste dag", n: 1, v: r => pst(r.dag), f: r => r.dag},
-    {t: "Verdi", n: 1, v: r => nf(r.verdi)}, {x: 1, t: "Gevinst", n: 1, v: r => nf(r.gevinst), f: r => r.gevinst}, {t: "", n: 1, v: r => pst(r.gevinst_pst), f: r => r.gevinst_pst},
+    {t: "Verdi", n: 1, v: r => nf(r.verdi)}, {x: 1, t: "Gevinst", n: 1, v: r => nf(r.gevinst), f: r => r.gevinst}, {t: "Gevinst %", n: 1, v: r => pst(r.gevinst_pst), f: r => r.gevinst_pst},
     {x: 1, t: "Andel", n: 1, v: r => andel(r.andel)}], S.beholdning, true, kjop)] : tom ? [] : [el("p", {class: "sub"}, "Ingen aksjer ennå. Skriv for eksempel «k EQNR 12000kr» etter at du har handlet.")]));
   document.querySelector(".to").hidden = !S.beholdning.length;
   $("sektorer").replaceChildren(el("h2", {}, "Sektorer"), ...S.sektorer.map(([n, a]) => el("div", {class: "stolpe"}, el("span", {}, n), el("i", {style: `width:${a / S.sektorer[0][1] * 100}%`}), el("span", {class: "n"}, nf(a * 100) + " %"))));
@@ -84,7 +97,9 @@ function tegnGraf(H, id, forkl, navn) {
   const boks = $(id);
   $(forkl).replaceChildren(...[[navn, "--s1"], ["OSEBX", "--s2"]].map(([t, f]) => el("span", {}, el("i", {style: `background:var(${f})`}), t)));
   if (H.length < 2) { boks.replaceChildren(el("p", {}, "Grafen starter når det finnes to dager med verdier.")); return; }
-  const B = boks.clientWidth - 26, Y = 260, v = 52, hh = 12, n = 24, NS = "http://www.w3.org/2000/svg";
+  const B = boks.clientWidth - 26, Y = 260, v = 52, n = 24, siste = H.at(-1);
+  const avstand = siste.indeks == null ? null : siste.portefolje - siste.indeks, likt = Math.abs(avstand) < .05, hh = avstand == null || MOBIL.matches ? 12 : 112;
+  const avstandTekst = avstand == null ? "" : likt ? "Likt med OSEBX" : `${nf(Math.abs(avstand), 1)} prosentpoeng ${avstand < 0 ? "bak" : "foran"} OSEBX`;
   const s = (t, a, tx) => { const e = document.createElementNS(NS, t); for (const k in a) e.setAttribute(k, a[k]); if (tx) e.textContent = tx; return e; };
   const alle = H.flatMap(d => [d.portefolje, d.indeks]).filter(x => x != null).map(x => x - 100);
   let lo = Math.min(0, ...alle), hi = Math.max(0, ...alle);
@@ -92,10 +107,15 @@ function tegnGraf(H, id, forkl, navn) {
   lo = Math.floor(lo / steg) * steg; hi = Math.max(lo + steg, Math.ceil(hi / steg) * steg);
   const t0 = Date.parse(H[0].dato), t1 = Date.parse(H.at(-1).dato);
   const x = d => v + (Date.parse(d.dato) - t0) / (t1 - t0) * (B - v - hh), y = p => 8 + (hi - p) / (hi - lo) * (Y - 8 - n);
-  const svg = s("svg", {viewBox: `0 0 ${B} ${Y}`, role: "img", "aria-label": `${navn} ${pst(H.at(-1).portefolje / 100 - 1)}, OSEBX ${H.at(-1).indeks == null ? "ukjent" : pst(H.at(-1).indeks / 100 - 1)}`});
+  const svg = s("svg", {viewBox: `0 0 ${B} ${Y}`, role: "img", "aria-label": `${navn} ${pst(H.at(-1).portefolje / 100 - 1)}, OSEBX ${H.at(-1).indeks == null ? "ukjent" : pst(H.at(-1).indeks / 100 - 1)}. ${avstandTekst}`});
   for (let i = 0; lo + i * steg <= hi + 1e-9; i++) { const p = lo + i * steg; svg.append(s("line", {x1: v, x2: B - hh, y1: y(p), y2: y(p), stroke: "var(--strek)"}), s("text", {x: v - 8, y: y(p) + 4, "text-anchor": "end"}, nf(p, steg < 1 ? 1 : 0) + " %")); }
   [0, .5, 1].forEach((a, i) => { if (H.length < 3 && i === 1) return; svg.append(s("text", {x: v + a * (B - v - hh), y: Y - 4, "text-anchor": ["start", "middle", "end"][i]}, dag(new Date(t0 + a * (t1 - t0)).toISOString().slice(0, 10)))); });
-  for (const [k, f] of [["indeks", "--s2"], ["portefolje", "--s1"]]) { const p = H.filter(d => d[k] != null); svg.append(s("path", {d: p.map((d, i) => (i ? "L" : "M") + x(d).toFixed(1) + " " + y(d[k] - 100).toFixed(1)).join(""), fill: "none", stroke: `var(${f})`, "stroke-width": 2, "stroke-linejoin": "round"})); }
+  for (const [k, f] of [["indeks", "--s2"], ["portefolje", "--s1"]]) { const p = H.filter(d => d[k] != null); svg.append(s("path", {d: p.map((d, i) => (i ? "L" : "M") + x(d).toFixed(1) + " " + y(d[k] - 100).toFixed(1)).join(""), fill: "none", stroke: `var(${f})`, "stroke-width": k === "indeks" ? 1.5 : 2, "stroke-linejoin": "round"})); }
+  if (hh > 12) {
+    const a = y(siste.portefolje - 100), b = y(siste.indeks - 100), xx = B - hh + 8, m = Math.max(24, Math.min(Y - n - 20, (a + b) / 2));
+    if (!likt) svg.append(s("path", {d: `M${xx - 4} ${a}h4V${b}h-4`, fill: "none", stroke: "var(--svak)"}));
+    (likt ? ["Likt med", "OSEBX"] : [nf(Math.abs(avstand), 1), "prosentpoeng", avstand < 0 ? "bak OSEBX" : "foran OSEBX"]).forEach((t, i) => svg.append(s("text", {x: xx + 8, y: m - 12 + i * 16, class: i || likt ? "" : "avstand"}, t)));
+  }
   const sikte = s("line", {y1: 8, y2: Y - n, stroke: "var(--svak)", visibility: "hidden"}), tips = el("div", {class: "tips", hidden: ""});
   svg.append(sikte);
   svg.addEventListener("pointermove", e => {
@@ -106,7 +126,7 @@ function tegnGraf(H, id, forkl, navn) {
     tips.style.left = (x(d) > B / 2 ? x(d) - tips.offsetWidth : x(d) + 24) + "px";
   });
   svg.addEventListener("pointerleave", () => { sikte.setAttribute("visibility", "hidden"); tips.hidden = true; });
-  boks.replaceChildren(svg, tips);
+  boks.replaceChildren(svg, tips, ...(hh === 12 && avstandTekst ? [el("p", {}, avstandTekst)] : []));
 }
 function tegnKurser() {
   $("kursliste").replaceChildren(tabell([
@@ -153,7 +173,7 @@ function tegnOrdre() {
   const velger = el("select", {"aria-label": "Strategi", onchange: e => gjor(() => api("innstilling", {tekst: "strategi " + e.target.value}), "Ny ordreliste er laget")},
     ...[["behold", "Kjøp og behold"], ["momentum", "Momentum"], ["motstrom", "Motstrøm"], ["rolig", "Lav risiko"], ["utbytte", "Utbytte"], ["verdi", "Verdi"], ["kvalitet", "Kvalitet"], ["kombinert", "Kombinert"], ["trend", "Trend"]].map(([v, t]) => el("option", v === O.strategi ? {value: v, selected: ""} : {value: v}, t)));
   const ut = [el("div", {class: "ordretopp"}, el("label", {}, "Strategi ", velger), O.plan ? el("span", {class: "sub"}, `Valgt ${dag(O.plan)}`) : null)];
-  if (O.utkast) ut.push(el("div", {class: "merk"}, el("b", {}, "Utkast. Strategien har ikke bestått alle kravene ennå"), el("ul", {class: "krav"}, ...O.krav.map(k => el("li", {}, `${k.ok ? "✓" : "✗"} ${k.krav}${k.verdi ? ` (${k.verdi.replace(" ", "\u00a0")})` : ""}`)))));
+  if (O.utkast) ut.push(el("div", {class: "merk"}, el("b", {}, "Utkast. Strategien har ikke bestått alle kravene ennå"), el("ul", {class: "krav"}, ...O.krav.map(k => el("li", {class: "med"}, ikon(k.ok ? "ja" : "nei", k.ok ? "Bestått" : "Ikke bestått"), el("span", {}, tett(k.krav) + (k.verdi ? ` (${k.verdi.replace(" ", "\u00a0")})` : "")))))));
   if (O.stopp) ut.push(el("div", {class: "merk"}, el("p", {}, "Nye kjøp er stoppet fordi porteføljen er ned over 40 % fra toppen."), el("button", {class: "ramme", onclick: () => gjor(() => api("ordre", {bekreft: true}), "Strategien er bekreftet")}, "Jeg vil fortsette med strategien")));
   if (!S.transaksjoner.length) ut.push(el("p", {}, "Registrer innskuddet ditt først, så lages ordrene."));
   else if (!O.plan) ut.push(el("p", {}, "Ordrelisten lages når kursene er hentet."));
@@ -165,21 +185,21 @@ function tegnOrdre() {
     el("div", {class: "knapper"}, el("button", {class: "ramme hoved", onclick: e => { e.stopPropagation(); valgt = i; godkjennOrdre(o); }}, i === valgt ? el("kbd", {}, "G") : null, o.status === "sendt" ? " Bokfør" : " Godkjenn"),
       el("button", {class: "ramme", onclick: e => { e.stopPropagation(); valgt = i; avvisOrdre(o); }}, i === valgt ? el("kbd", {}, "A") : null, o.status === "sendt" ? " Ikke gjennomført" : " Avvis")))));
   if (O.ordre.length) ut.push(el("p", {class: "sub"}, `Samlet kurtasje ${kr(O.kurtasje)}. Kontanter etterpå ${kr(O.kontanter_etter)}. Limitkursen er 0,5 % fra siste sluttkurs. Selg først, så er pengene klare til kjøpene.`));
-  ut.push(...O.merknader.map(m => el("p", {class: "varsel"}, "⚠ " + m)));
+  ut.push(...O.merknader.map(m => advarsel(m)));
   if (O.plan) ut.push(el("button", {class: "ramme", onclick: () => gjor(() => api("ordre", {nullstill: true}), "Avviste ordre er hentet tilbake")}, "Hent tilbake avviste"));
   b.replaceChildren(...ut);
   document.querySelector("article.valgt")?.scrollIntoView({block: "nearest"});
 }
 
 const synlige = () => (M?.meldinger ?? []).filter(m => alleM || m.min);
-const RETNING = {positiv: ["▲", "pos"], negativ: ["▼", "neg"], "nøytral": ["●", ""], uklar: ["?", ""]};
+const RETNING = {positiv: ["opp", "pos"], negativ: ["ned", "neg"], "nøytral": ["flat", ""], uklar: ["uklar", ""]};
 function tegnMeldinger() {
   const b = $("meldinger");
   if (!M) return b.replaceChildren(el("p", {class: "sub"}, "Henter …"));
   const L = synlige();
   if (lesId) valgt = Math.max(0, L.findIndex(m => m.id === lesId));
   const m = L[valgt], liste = el("div", {id: "meldliste"}, ...L.map((x, i) => el("button", {"aria-current": i === valgt, onclick: () => { lesId = x.id; valgt = i; tegn(); if (MOBIL.matches) $("melding").scrollIntoView(); }},
-    el("small", {}, `${dag(x.tid.slice(0, 10))} ${x.tid.slice(11)}  ${x.ticker}`), el("span", {}, x.analyse ? el("i", {class: RETNING[x.analyse.retning][1], title: x.analyse.retning}, RETNING[x.analyse.retning][0] + " ") : null, x.tittel))));
+    el("small", {}, `${dag(x.tid.slice(0, 10))} ${x.tid.slice(11)}  ${x.ticker}`), el("span", {}, x.analyse ? el("i", {class: RETNING[x.analyse.retning][1], title: x.analyse.retning}, ikon(RETNING[x.analyse.retning][0], x.analyse.retning), " ") : null, x.tittel))));
   b.replaceChildren(el("div", {class: "ordretopp"}, el("button", {class: "ramme", onclick: TASTER.f[1]}, el("kbd", {}, "F"), alleM ? " Vis bare mine" : " Vis alle selskaper"),
     el("span", {class: "sub"}, M.ai || `AI brukt denne måneden: ${nf(M.brukt, 2)} av ${nf(M.tak, 2)} dollar`)),
     M.treff.antall ? el("p", {class: "sub"}, `AI-ens retning stemte i ${M.treff.treff} av ${M.treff.antall} tilfeller, målt mot OSEBX fem børsdager etterpå.${M.treff.antall < 30 ? " Det er for få til å konkludere." : ""}`) : "",
@@ -193,9 +213,9 @@ function lesMelding(m) {
   }
   const a = m.analyse, t = tekster[m.id];
   return [el("h2", {}, m.tittel), el("p", {class: "sub"}, `${m.navn}. ${m.kategori}. `, el("a", {href: m.lenke, target: "_blank", rel: "noopener"}, "Åpne på NewsWeb"), m.vedlegg ? ` (${m.vedlegg} vedlegg)` : ""),
-    a ? el("div", {class: "ai"}, el("p", {}, el("b", {}, a.oppsummering)), el("p", {class: RETNING[a.retning][1]}, `${RETNING[a.retning][0]} ${a.retning[0].toUpperCase() + a.retning.slice(1)}, ${a.viktighet} viktighet, ${a.sikkerhet} % sikker`),
+    a ? el("div", {class: "ai"}, el("p", {}, el("b", {}, a.oppsummering)), el("p", {class: "med " + RETNING[a.retning][1]}, ikon(RETNING[a.retning][0]), `${a.retning[0].toUpperCase() + a.retning.slice(1)}, ${a.viktighet} viktighet, ${a.sikkerhet} % sikker`),
       ...a.punkter.map(p => el("div", {class: "punkt"}, p.paastand, el("q", {}, p.sitat))),
-      a.fjernet ? el("p", {class: "varsel"}, `⚠ ${a.fjernet} punkt er fjernet fordi sitatet ikke sto i meldingen`) : null,
+      a.fjernet ? advarsel(`${a.fjernet} punkt er fjernet fordi sitatet ikke sto i meldingen`) : null,
       el("p", {}, el("b", {}, "Sjekk selv: "), a.sjekk), el("p", {class: "sub"}, "Laget av AI fra meldingsteksten alene. Vedlegg er ikke lest."))
       : M.ai ? null : el("button", {class: "ramme", onclick: () => analyser(m)}, el("kbd", {}, "A"), " Analyser med AI"),
     el("div", {class: "tekst"}, t ?? "Henter teksten …")];
@@ -208,9 +228,11 @@ async function analyser(m = synlige()[valgt]) {
 }
 function tegnRapport() {
   if (!R) return $("ukesrapport").replaceChildren(el("p", {class: "sub"}, "Henter …"));
-  const r = R.rapporter[valgt], gjor = [...S.utbytteforslag.map(u => `Godkjenn utbytte fra ${u.ticker}`).slice(0, 3), ...S.varsler];
-  $("gjor").replaceChildren(el("h2", {}, "Å gjøre nå"), gjor.length ? el("ul", {}, ...gjor.map(g => el("li", {}, g))) : el("p", {class: "sub"}, "Ingenting."));
-  $("varselliste").replaceChildren(...(R.varsler.length ? R.varsler.slice(0, 12).map(v => el("li", {class: v.viktig ? "neg" : ""}, (v.viktig ? "⚠ " : "") + v.tekst, el("small", {}, dag(v.dato)))) : [el("li", {class: "sub"}, "Ingen varsler ennå")]));
+  const r = R.rapporter[valgt], n = S.utbytteforslag.length;
+  const gaa = v => () => { const i = S.beholdning.findIndex(b => v.startsWith(b.ticker + " er ")); bytt("portefolje"); valgt = Math.max(0, i); tegn(); };
+  const gjor = [...(n ? [["Shift G", n > 1 ? `Bokfør ${n} utbytter` : `Bokfør utbytte fra ${S.utbytteforslag[0].ticker}`, visSamlet]] : []), ...S.varsler.map(v => ["1", tett(v), gaa(v)])];
+  $("gjor").replaceChildren(el("h2", {}, "Å gjøre nå"), gjor.length ? el("ul", {}, ...gjor.map(([k, t, f]) => el("li", {}, el("button", {class: "ramme", onclick: f}, el("kbd", {}, k), " " + t)))) : el("p", {class: "sub"}, "Ingenting."));
+  $("varselliste").replaceChildren(...(R.varsler.length ? R.varsler.slice(0, 12).map(v => el("li", {class: v.viktig ? "neg" : ""}, v.viktig ? ikon("varsel", "Viktig") : null, (v.viktig ? " " : "") + tett(v.tekst), el("small", {}, dag(v.dato)))) : [el("li", {class: "sub"}, "Ingen varsler ennå")]));
   $("uker").replaceChildren(...(R.rapporter.length ? R.rapporter.slice(0, 12).map((x, i) => el("button", {"aria-current": i === valgt, onclick: () => { valgt = i; tegn(); }}, `Uke ${x.uke}, ${x.aar}`)) : [el("p", {class: "sub"}, "–")]));
   if (R.server) $("drift").replaceChildren(...(R.pushnokkel ? [el("button", {onclick: slaaPaaPush}, "Få varsler på denne enheten")] : []), el("button", {onclick: async () => { await api("loggut", {}).catch(() => {}); location.replace("/login"); }}, "Logg ut"));
   else $("drift").replaceChildren(R.autostart == null ? el("p", {class: "sub"}, "Automatisk start støttes bare på Windows.") : el("button", {onclick: TASTER.t[1]}, el("kbd", {}, "T"), R.autostart ? " Slå av automatisk start" : " Start sammen med Windows"),
@@ -245,7 +267,7 @@ function tolk() {
       if (r.melding) { melding = {tekst, ...r}; return vink(r.melding + (r.lagres ? ". " + LAGRE : ""), ""); }
       rader = r.rader;
       $("forhand").replaceChildren(...rader.slice(0, 12).flatMap(x => [el("div", {}, `${TYPE[x.type]} ` + (x.antall ? `${nf(x.antall)} ${x.ticker} à ${nf(x.kurs, 2)}, kurtasje ${nf(x.kurtasje, 2)}, ${x.type === "KJOP" ? "betaler" : "mottar"} ${nf(x.belop, 2)} kr` : `${x.ticker || ""} ${nf(x.belop, 2)} kr`) + `, ${dag(x.dato)}`),
-        ...x.varsler.map(v => el("div", {class: "varsel"}, "⚠ " + v))]), rader.length > 12 ? el("div", {}, `… og ${rader.length - 12} til`) : "",
+        ...x.varsler.map(v => advarsel(v, "div"))]), rader.length > 12 ? el("div", {}, `… og ${rader.length - 12} til`) : "",
         el("div", {class: "hint"}, `Kontanter etterpå: ${nf(r.kontanter_etter, 2)} kr. ${LAGRE}`));
       $("lagreknapp").hidden = false;
     } catch (e) { if (nr === tolkNr) vink(e.message, "feil"); }
@@ -262,6 +284,16 @@ async function lagre() {
   catch (e) { vink(e.message, "feil"); }
 }
 const utbytte = godkjenn => { const u = S.utbytteforslag[0]; if (u) gjor(() => api("utbytte", {ticker: u.ticker, exdato: u.exdato, godkjenn}), godkjenn ? "Utbytte bokført. U angrer" : "Utbytte avvist"); };
+/* Samlet godkjenning: brukeren ser hele listen og summen før noe bokføres. */
+let samlet = [];
+function visSamlet() {
+  samlet = S.utbytteforslag;
+  if (!samlet.length) return vink("Ingen utbytter venter");
+  $("samletliste").replaceChildren(tabell([{t: "Aksje", v: u => u.ticker}, {x: 1, t: "Ex-dato", v: u => dag(u.exdato)}, {t: "Bokføres", v: u => dag(u.dato)}, {x: 1, t: "Antall", n: 1, v: u => nf(u.antall)},
+    {x: 1, t: "Per aksje", n: 1, v: u => nf(u.per_aksje, 2)}, {t: "Beløp", n: 1, v: u => nf(u.belop, 2)}], samlet), el("p", {class: "sum"}, "Sum ", el("b", {}, nf(samlet.reduce((a, u) => a + u.belop, 0), 2) + "\u00a0kr")));
+  $("samlet").returnValue = ""; $("samlet").showModal();
+}
+$("samlet").addEventListener("close", () => { if ($("samlet").returnValue === "ja") gjor(() => api("utbytte", {alle: samlet}), samlet.length > 1 ? `${samlet.length} utbytter er bokført. U angrer ett om gangen` : "Utbytte bokført. U angrer"); });
 const endreUtbytte = () => { const u = S.utbytteforslag[0]; if (u) skriv(`utb ${u.ticker} ${String(u.belop).replace(".", ",")} ${u.dato}`); };
 async function slaaPaaPush() {
   try {
@@ -305,7 +337,7 @@ const TASTER = {
   "?": ["Vis tastene", () => $("hjelp").showModal()],
 };
 document.addEventListener("keydown", e => {
-  if (e.ctrlKey || e.metaKey || e.altKey || $("hjelp").open || !S) return;
+  if (e.ctrlKey || e.metaKey || e.altKey || document.querySelector("dialog[open]") || !S) return;
   const felt = e.target.matches("input,textarea");
   if (e.key === "Escape" && felt) { e.target.value = ""; e.target.blur(); if (e.target.id === "kommando") tolk(); else $("treff").replaceChildren(); return; }
   if (felt) return;
@@ -314,7 +346,8 @@ document.addEventListener("keydown", e => {
     return slett(S.transaksjoner[valgt]);
   }
   slettId = null;
-  if (VIS[+t - 1]) bytt(VIS[+t - 1]);
+  if (t === "g" && e.shiftKey) visSamlet();
+  else if (VIS[+t - 1]) bytt(VIS[+t - 1]);
   else if (t === "ArrowDown" || t === "ArrowUp") { valgt += t === "ArrowDown" ? 1 : -1; if (vis === "meldinger") lesId = synlige()[valgt = Math.max(0, Math.min(valgt, synlige().length - 1))]?.id; tegn(); }
   else if (t === "Enter" && !e.target.matches("button,a") && ["portefolje", "kurser"].includes(vis) && liste()[valgt]?.ticker) kjop(liste()[valgt]);
   else if (TASTER[t]) TASTER[t][1]();
@@ -344,7 +377,7 @@ async function leggTil(x) {
 document.querySelectorAll("[data-vis]").forEach(b => b.addEventListener("click", () => bytt(b.dataset.vis)));
 $("hjelpknapp").addEventListener("click", () => $("hjelp").showModal());
 const par = (id, p) => $(id).append(...p.flatMap(([a, b]) => [el("dt", {}, a), el("dd", {}, b)]));
-par("taster", [["1 2 3 4 5 6 7", "Bytt visning"], ["↑ ↓", "Velg rad"], ...Object.entries(TASTER).map(([k, v]) => [k.toUpperCase(), v[0]]), ["Delete", "Slett valgt transaksjon (to trykk)"], ["Esc", "Tøm feltet"]]);
+par("taster", [["1 2 3 4 5 6 7", "Bytt visning"], ["↑ ↓", "Velg rad"], ...Object.entries(TASTER).map(([k, v]) => [k.toUpperCase(), v[0]]), ["Shift G", "Bokfør alle utbytter samlet"], ["Delete", "Slett valgt transaksjon (to trykk)"], ["Esc", "Tøm feltet"]]);
 par("skriv", [["k EQNR 30 384,50", "Kjøp 30 til kurs 384,50"], ["k EQNR 12000kr", "Kjøp for inntil 12 000 kr med kurtasje"], ["s DNB alt", "Selg alt til siste sluttkurs"], ["… 22.12.2026 g79", "Annen dato og kurtasje"], ["innskudd 5000", "Innskudd (også uttak)"], ["utb DNB 450", "Utbytte"], ["avstem 4210 95800", "Sammenlign kontanter og aksjer med banken"], ["kurtasje 79", "Endre minstekurtasje"], ["strategi verdi", "Bytt strategi for ordrelisten"], ["ai 3", "Månedstak for AI i dollar"], ["mobil pc.tail1.ts.net", "Tillat mobil via Tailscale"]]);
 window.addEventListener("resize", () => S && tegn());
 vink(HINT);

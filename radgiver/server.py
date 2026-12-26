@@ -57,8 +57,8 @@ def tilstand(db):
         r["andel"] = r["verdi"] / total if total else 0
         sektorer[r["sektor"]] = sektorer.get(r["sektor"], 0) + r["andel"]
     rader.sort(key=lambda r: -r["verdi"])
-    varsler = [f"{r['ticker']} er {r['andel']:.0%} av porteføljen. Planens grense er {MAKS_AKSJE:.0%}" for r in rader if r["andel"] > MAKS_AKSJE + 1e-9]
-    varsler += [f"{s} er {a:.0%} av porteføljen. Planens grense er {MAKS_SEKTOR:.0%}" for s, a in sektorer.items() if a > MAKS_SEKTOR + 1e-9]
+    varsler = [f"{r['ticker']} er {r['andel']:.0%} av porteføljen. Planens grense er {MAKS_AKSJE:.0%}".replace("%", " %") for r in rader if r["andel"] > MAKS_AKSJE + 1e-9]
+    varsler += [f"{s} er {a:.0%} av porteføljen. Planens grense er {MAKS_SEKTOR:.0%}".replace("%", " %") for s, a in sektorer.items() if a > MAKS_SEKTOR + 1e-9]
     liste = []
     for t, v in instr.items():
         k = kurser.get(t, {})
@@ -219,6 +219,13 @@ class App:
                     raise Feil(f"Kan ikke fjernes, senere transaksjoner bygger på den. {e}")
                 db.skriv("UPDATE transaksjon SET slettet=1 WHERE id=?", nr)
                 return {"ok": True}
+            if sti == "/api/utbytte" and "alle" in d:
+                # Bare det brukeren så i listen bokføres, og alt eller ingenting lagres.
+                venter = {(f["ticker"], f["exdato"]): f for f in forslag(db, db.transaksjoner(), db.splitter())}
+                sett = {(x["ticker"], x["exdato"]): x["belop"] for x in d["alle"]}
+                if not sett or any(n not in venter or venter[n]["belop"] != b for n, b in sett.items()):
+                    raise Feil("Utbyttene er endret siden listen ble vist. Åpne den på nytt")
+                return {"antall": Tolk(db).lagre([{"type": "UTBYTTE", **venter[n]} for n in sett])}
             if sti == "/api/utbytte":
                 f = next((x for x in forslag(db, db.transaksjoner(), db.splitter())
                           if x["ticker"] == d["ticker"] and x["exdato"] == d["exdato"]), None)

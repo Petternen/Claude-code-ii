@@ -20,6 +20,10 @@ Første gang står `innskudd 100000` klart. Trykk Enter. Trykk `?` for alle tast
 - Tabeller fra banken kan limes inn. Tolkningen er ikke prøvd mot en ekte fil fra SpareBank 1.
 - Kopi av databasen lagres daglig i `data/backup`, de siste 30 beholdes.
 
+## Utbytte
+
+`G` bokfører ett utbytte, `E` endrer beløpet og `A` avviser. `Shift G` viser alle som venter med sum, og `Enter` bokfører dem samlet.
+
 ## Ordre (tast 6)
 
 Viser hva som må kjøpes og selges for å følge valgt strategi. `G` godkjenner og kopierer ticker, `G` igjen bokfører, `A` avviser.
