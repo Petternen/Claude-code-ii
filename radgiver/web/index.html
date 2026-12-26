@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="nb"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Portefølje</title><link rel="stylesheet" href="/style.css"></head>
+<body>
+<header>
+  <nav aria-label="Visning">
+    <button data-vis="portefolje"><kbd>1</kbd> Portefølje</button>
+    <button data-vis="kurser"><kbd>2</kbd> Kurser</button>
+    <button data-vis="historikk"><kbd>3</kbd> Transaksjoner</button>
+  </nav>
+  <span id="demo" hidden>Eksempeldata</span>
+  <span id="status" role="status"></span>
+  <button id="hjelpknapp"><kbd>?</kbd> Taster</button>
+</header>
+<section id="linje">
+  <label for="kommando">Registrer</label>
+  <textarea id="kommando" rows="1" spellcheck="false" autocomplete="off" placeholder="k EQNR 12000kr"></textarea>
+  <div id="forhand" aria-live="polite"></div>
+</section>
+<main>
+  <section id="portefolje">
+    <div id="forslag"></div>
+    <div id="tall"></div>
+    <ul id="varsler"></ul>
+    <div id="grafboks"><div class="tittel"><h2>Avkastning mot OSEBX</h2><div id="forklaring"></div></div><div id="graf"></div></div>
+    <div id="beholdning"></div>
+    <div class="to"><div id="sektorer"></div><div id="risiko"></div></div>
+  </section>
+  <section id="kurser" hidden>
+    <label class="sok">Legg til aksje fra Oslo Børs <input id="sok" placeholder="Navn eller ticker" autocomplete="off"></label>
+    <div id="treff"></div><div id="kursliste"></div>
+  </section>
+  <section id="historikk" hidden><p><a href="/api/eksport.csv">Last ned som CSV</a></p><div id="transer"></div></section>
+</main>
+<dialog id="hjelp"><h2>Taster</h2><dl id="taster"></dl><h2>Skrivemåter</h2><dl id="skriv"></dl><form method="dialog"><button><kbd>Esc</kbd> Lukk</button></form></dialog>
+<script src="/app.js"></script></body></html>

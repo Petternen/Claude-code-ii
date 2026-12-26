@@ -1,0 +1,29 @@
+:root{color-scheme:light;--plan:#f9f9f9;--flate:#fff;--blekk:#191919;--svak:#666;--strek:#e7e7e7;--valgt:#e9f1fb;--s1:#257de0;--s2:#f47230;--opp:#006c10;--ned:#b3261e;--varsel:#8a5a00}
+@media(prefers-color-scheme:dark){:root{color-scheme:dark;--plan:#0b0b0b;--flate:#191919;--blekk:#efefef;--svak:#9c9c9c;--strek:#303030;--valgt:#1d2c3f;--s1:#338ced;--s2:#e76624;--opp:#3fc455;--ned:#f07a74;--varsel:#fbb315}}
+*{box-sizing:border-box}[hidden]{display:none!important}
+body{margin:0;background:var(--plan);color:var(--blekk);font:15px/1.45 "Segoe UI",system-ui,sans-serif}
+header,#linje,main{max-width:1120px;margin:auto;padding:0 24px}
+header{display:flex;align-items:center;gap:16px;padding-top:16px}
+nav{display:flex;gap:4px}button{font:inherit;color:inherit;background:none;border:1px solid transparent;border-radius:6px;padding:6px 10px;cursor:pointer}
+button:hover{background:var(--strek)}nav button[aria-current=true]{background:var(--flate);border-color:var(--strek);font-weight:600}
+kbd{font:12px/1 Consolas,ui-monospace,monospace;color:var(--svak);border:1px solid var(--strek);border-radius:4px;padding:2px 5px;background:var(--flate)}
+#status{margin-left:auto;color:var(--svak);font-size:13px;text-align:right}#demo{color:var(--varsel);font-weight:600}
+#linje{margin-top:16px}#linje label{display:block;font-size:13px;color:var(--svak);margin-bottom:4px}
+#kommando,#sok{width:100%;font:18px/1.4 Consolas,ui-monospace,monospace;padding:12px 14px;border:1px solid var(--strek);border-radius:8px;background:var(--flate);color:inherit;resize:none}
+:focus-visible{outline:2px solid var(--s1);outline-offset:1px}
+#forhand{min-height:28px;padding:6px 2px}#forhand .hint{color:var(--svak)}#forhand .feil,.neg{color:var(--ned)}.pos{color:var(--opp)}.varsel{color:var(--varsel)}
+main{padding-bottom:48px}h2{font-size:15px;margin:0 0 8px}
+#tall{display:grid;grid-template-columns:1.6fr 1fr 1fr 1fr;gap:24px;padding:12px 0 20px;border-bottom:1px solid var(--strek)}
+#tall span{display:block;font-size:13px;color:var(--svak)}#tall b{font-size:22px;font-weight:600}#tall div:first-child b{font-size:36px;line-height:1.15}
+#varsler{list-style:none;padding:0;margin:12px 0 0}#grafboks,#beholdning,.to{margin-top:24px}
+.tittel{display:flex;justify-content:space-between}#forklaring{display:flex;gap:16px;font-size:13px;color:var(--svak)}#forklaring i,.tips i{display:inline-block;width:14px;height:2px;vertical-align:middle;margin-right:6px}
+#graf{position:relative;background:var(--flate);border:1px solid var(--strek);border-radius:8px;padding:12px}#graf svg{display:block;width:100%;height:260px;overflow:visible}#graf p{margin:0;color:var(--svak)}
+#graf text{fill:var(--svak);font-size:12px}.tips{position:absolute;top:12px;pointer-events:none;background:var(--flate);border:1px solid var(--strek);border-radius:6px;padding:6px 10px;font-size:13px;white-space:nowrap;box-shadow:0 2px 8px #0002}.tips span{color:var(--svak)}
+table{width:100%;border-collapse:collapse;background:var(--flate);border:1px solid var(--strek)}th{font-size:13px;font-weight:500;color:var(--svak);text-align:left}
+th,td{padding:8px 12px;border-bottom:1px solid var(--strek)}.n{text-align:right;font-variant-numeric:tabular-nums}tr.valgt td{background:var(--valgt)}td small{color:var(--svak);margin-left:8px;font-size:13px}
+.to{display:grid;grid-template-columns:1fr 1fr;gap:32px}.stolpe{display:grid;grid-template-columns:100px 1fr 50px;gap:12px;align-items:center;padding:4px 0}.stolpe i{display:block;height:12px;background:var(--s1);border-radius:0 4px 4px 0}
+dl{display:grid;grid-template-columns:auto 1fr;gap:6px 20px;margin:0}dd{margin:0}#risiko dl{grid-template-columns:1fr auto}#risiko p,.sub{color:var(--svak);font-size:13px}
+#forslag{margin-bottom:12px}#forslag .f{display:flex;align-items:center;gap:12px;background:var(--valgt);border-radius:8px;padding:8px 14px}#forslag .f span{flex:1}
+.sok{display:block;font-size:13px;color:var(--svak);margin:4px 0 12px}#treff{margin-bottom:12px}
+dialog{border:1px solid var(--strek);border-radius:10px;background:var(--flate);color:inherit;padding:24px;max-width:640px}dialog::backdrop{background:#0006}dialog dl{margin-bottom:20px}dt{font-family:Consolas,ui-monospace,monospace}
+@media(max-width:760px){#tall,.to{grid-template-columns:1fr 1fr}.to{grid-template-columns:1fr}header{flex-wrap:wrap}main section>div{overflow-x:auto}}

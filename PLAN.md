@@ -12,7 +12,7 @@
 | Stil | Hovedsakelig enkeltaksjer |
 | Råd | Ukentlig, pluss varsel ved viktige hendelser |
 | Utførelse | Eier legger inn ordre selv fra ferdig ordreliste |
-| Størrelse | 100 000 kr (ANTATT, må bekreftes) |
+| Størrelse | 100 000 kr, starter i kontanter |
 
 ## Kostnader styrer designet
 
@@ -52,7 +52,7 @@ Varsler: resultatvarsel, emisjon, utbyttekutt, oppkjøpsbud, handelsstans og kur
 
 | Fase | Leveranse | Ferdig når |
 |---|---|---|
-| 1 | Import av beholdning, kurser, oversikt | Tallene stemmer med SpareBank 1 |
+| 1 (bygget) | Import av beholdning, kurser, oversikt | Tallene stemmer med SpareBank 1 |
 | 2 | Regelmotor og ordreliste | Tester er grønne |
 | 3 | Historisk test med kostnader | Testet på data den ikke er tilpasset, inkludert avnoterte selskaper |
 | 4 | Børsmeldinger og AI-analyse | Alle påstander har kilde |
@@ -61,13 +61,27 @@ Varsler: resultatvarsel, emisjon, utbyttekutt, oppkjøpsbud, handelsstans og kur
 
 Hvis strategien ikke slår OSEBX etter kostnader i fase 3, anbefales indeksfond som kjerne.
 
+## Prognoser
+
+Prognosen er en sannsynlighet, ikke et kursmål: «58 % sjanse for å slå OSEBX de neste 6 månedene».
+
+1. Mål: avkastning minus OSEBX, 1, 6 og 12 måneder frem.
+2. Signaler: momentum, verdi, kvalitet, lav risiko, resultatoverraskelser og innsidehandel.
+3. Bare opplysninger som var kjent på prognosedagen brukes.
+4. Start med lik vekting av signalene. En mer avansert modell tas bare i bruk hvis den er bedre på usette data.
+5. Rullende test: tilpass på gamle år, prøv på det neste, flytt frem.
+6. Sammenlign med tre enkle alternativer: OSEBX, lik vekt i alle aksjer og tilfeldig utvalg.
+7. Kalibrer: av prognosene på 60 % skal omtrent 60 % slå til.
+8. Alle prognoser låses med dato og måles i appen.
+
+Feilkilde: dagens indeksliste mangler selskaper som falt ut. En test på bare disse blir for god.
+
 ## Teknikk
 
 Python og SQLite, lokal webapp styrt fra tastatur. Datakilder ligger bak et felles grensesnitt, så de kan byttes.
 
 ## Uavklart
 
-- Om 100 000 kr er porteføljestørrelse eller budsjett.
 - Om SpareBank 1 kan eksportere beholdning. Ellers: innliming eller skjermbilde.
 - Kilde for regnskapstall, og historikk for avnoterte selskaper.
 - Vilkår for bruk av Yahoo-data (uoffisielt grensesnitt).
