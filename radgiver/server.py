@@ -4,16 +4,18 @@ import csv
 import datetime as dt
 import io
 import json
+import os
 import re
 import sys
 import threading
 import time
 import urllib.parse
 import webbrowser
+from http.cookies import CookieError, SimpleCookie
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
-from . import marked, ordre, papir, varsler
+from . import marked, ordre, papir, sky, varsler
 from .db import INDEKS, Database
 from .kommando import Tolk, tall
 from .portefolje import (MAKS_AKSJE, MAKS_SEKTOR, Feil, Kursoppslag, endring, historikk, risiko, spill_av,
@@ -22,7 +24,10 @@ from .portefolje import (MAKS_AKSJE, MAKS_SEKTOR, Feil, Kursoppslag, endring, hi
 WEB = Path(__file__).parent / "web"
 FILER = {"/": ("index.html", "text/html"), "/app.js": ("app.js", "text/javascript"), "/style.css": ("style.css", "text/css"),
          "/manifest.json": ("manifest.json", "application/manifest+json"), "/ikon-180.png": ("ikon-180.png", "image/png"),
-         "/ikon-512.png": ("ikon-512.png", "image/png")}
+         "/ikon-512.png": ("ikon-512.png", "image/png"),
+         "/sw.js": ("sw.js", "text/javascript")}
+AAPNE = {"/style.css": FILER["/style.css"], "/manifest.json": FILER["/manifest.json"], "/ikon-180.png": FILER["/ikon-180.png"],
+         "/ikon-512.png": FILER["/ikon-512.png"], "/login": ("login.html", "text/html"), "/login.js": ("login.js", "text/javascript")}
 
 
 def i_dag():
@@ -115,6 +120,7 @@ class App:
         varsler.klargjor(db)
         ordre.klargjor(db)
         self.stopp = lambda: None
+        self.innlogging = self.push = self.vert = None  # settes bare i servermodus
 
     def oppdater(self):
         with self.henter:
@@ -128,7 +134,7 @@ class App:
                 papir.kjor(self.db)
                 s = tilstand(self.db)
                 self.ny_plan(s)
-                varsler.kjor(self.db, s, send=None if s["demo"] else varsler.skrivebord)
+                varsler.kjor(self.db, s, send=None if s["demo"] else self.push.send if self.push else varsler.skrivebord)
             return feil
 
     def ny_plan(self, s):
@@ -136,6 +142,14 @@ class App:
 
     def post(self, sti, d):
         db = self.db
+        if self.vert and (sti in ("/api/autostart", "/api/stopp") or str(d.get("tekst", "")).strip().lower().startswith("mobil")):
+            raise Feil("Gjelder bare når appen kjører på PC")
+        if sti == "/api/push":
+            if not self.push:
+                raise Feil("Pushvarsler krever at appen kjører på server")
+            self.push.meld_paa(d)
+            self.push.send("Varsler er slått på", "Du får beskjed her når noe skjer")
+            return {"ok": True}
         if sti == "/api/oppdater":
             return {"feil": self.oppdater()}
         if sti == "/api/aksje":
@@ -219,6 +233,8 @@ def lag_handler(app, port):
     verter = {f"127.0.0.1:{port}", f"localhost:{port}"}
 
     class H(BaseHTTPRequestHandler):
+        timeout = 30
+
         def log_message(self, *a):
             pass
 
@@ -229,6 +245,10 @@ def lag_handler(app, port):
             self.send_header("Content-Length", str(len(data)))
             self.send_header("Cache-Control", "no-store")
             self.send_header("Content-Security-Policy", "default-src 'self'; style-src 'self' 'unsafe-inline'; frame-ancestors 'none'")
+            self.send_header("X-Content-Type-Options", "nosniff")
+            self.send_header("Referrer-Policy", "same-origin")
+            if app.vert:
+                self.send_header("Strict-Transport-Security", "max-age=31536000")
             for k, v in hode.items():
                 self.send_header(k.replace("_", "-"), v)
             self.end_headers()
@@ -237,14 +257,31 @@ def lag_handler(app, port):
         def lovlig(self):
             """Hindrer at andre nettsider i nettleseren leser eller endrer porteføljen."""
             opphav, vert = self.headers.get("Origin"), self.headers.get("Host")
+            if app.vert:
+                return vert == app.vert and opphav in (None, f"https://{app.vert}")
             mobil = app.db.innstilling("mobilvert")
             if mobil and vert == mobil:
                 return opphav in (None, f"https://{mobil}")
             return vert in verter and (not opphav or opphav.removeprefix("http://") in verter)
 
+        def okt(self):
+            try:
+                c = SimpleCookie(self.headers.get("Cookie", ""))
+            except CookieError:
+                return None
+            return c["__Host-okt"].value if "__Host-okt" in c else None
+
+        def kapsel(self, verdi, alder):
+            return f"__Host-okt={verdi}; Path=/; Max-Age={alder}; Secure; HttpOnly; SameSite=Lax"
+
         def kjor(self, funk):
             if not self.lovlig():
                 return self.svar(403, {"feil": "Avvist"})
+            sti = urllib.parse.urlparse(self.path).path
+            if app.innlogging and sti != "/api/logginn" and not (self.command == "GET" and sti in AAPNE) and not app.innlogging.gyldig(self.okt()):
+                if sti == "/" and self.command == "GET":
+                    return self.svar(303, "", "text/plain", Location="/login")
+                return self.svar(401, {"feil": "Logg inn på nytt"})
             try:
                 funk()
             except Feil as e:
@@ -256,10 +293,12 @@ def lag_handler(app, port):
 
         def do_GET(self):
             u = urllib.parse.urlparse(self.path)
+            if u.path == "/helse":  # driftskontroll fra leverandøren, uten innhold
+                return self.svar(200, "ok", "text/plain")
 
             def g():
-                if u.path in FILER:
-                    navn, typ = FILER[u.path]
+                if u.path in FILER or (app.innlogging and u.path in AAPNE):
+                    navn, typ = FILER.get(u.path) or AAPNE[u.path]
                     self.svar(200, (WEB / navn).read_bytes(), typ)
                 elif u.path == "/api/tilstand":
                     self.svar(200, tilstand(app.db))
@@ -268,7 +307,8 @@ def lag_handler(app, port):
                 elif u.path == "/api/strategier":
                     self.svar(200, papir.oversikt(app.db))
                 elif u.path == "/api/rapport":
-                    self.svar(200, {**varsler.hent(app.db), "autostart": varsler.autostart()})
+                    self.svar(200, {**varsler.hent(app.db), "autostart": None if app.vert else varsler.autostart(),
+                                    "server": bool(app.vert), "pushnokkel": app.push.nokkel if app.push else None})
                 elif u.path == "/api/sok":
                     self.svar(200, marked.sok(urllib.parse.parse_qs(u.query).get("q", [""])[0]))
                 elif u.path == "/api/eksport.csv":
@@ -282,8 +322,15 @@ def lag_handler(app, port):
                 if self.headers.get_content_type() != "application/json":
                     raise Feil("Krever JSON")
                 n = int(self.headers.get("Content-Length", 0))
-                if n > 2_000_000:
+                if not 0 <= n <= (2000 if self.path == "/api/logginn" else 2_000_000):
+                    self.close_connection = True
                     raise Feil("For mye data")
+                if app.innlogging and self.path == "/api/logginn":
+                    nokkel = app.innlogging.logg_inn(str(json.loads(self.rfile.read(n))["passord"]))
+                    return self.svar(200, {"ok": True}, Set_Cookie=self.kapsel(nokkel, sky.DAGER * 86400))
+                if app.innlogging and self.path == "/api/loggut":
+                    app.innlogging.logg_ut(self.okt())
+                    return self.svar(200, {"ok": True}, Set_Cookie=self.kapsel("", 0))
                 self.svar(200, app.post(self.path, json.loads(self.rfile.read(n) or b"{}")))
             self.kjor(p)
     return H
@@ -313,12 +360,24 @@ def main():
     a.add_argument("--demo", action="store_true", help="eksempelportefølje i egen fil")
     a.add_argument("--data", default=Path(__file__).parent.parent / "data")
     a.add_argument("--uten-nettleser", action="store_true")
+    a.add_argument("--server", action="store_true", help="på nett, med innlogging. Krever RADGIVER_PASSORD")
     v = a.parse_args()
+    adresse = "127.0.0.1"
+    if v.server:
+        if not os.path.ismount(v.data) and not os.environ.get("RADGIVER_UTEN_VOLUM"):
+            raise SystemExit(f"Ingen varig lagring på {v.data}. Koble til et volum der, ellers forsvinner porteføljen ved neste oppdatering")
+        adresse, v.port, v.uten_nettleser = "0.0.0.0", int(os.environ.get("PORT", v.port)), True
     db = Database(Path(v.data) / ("demo.db" if v.demo else "portefolje.db"))
     db.sikkerhetskopi()
     app = App(db)
+    if v.server:
+        app.vert = os.environ.get("RADGIVER_VERT") or os.environ.get("RAILWAY_PUBLIC_DOMAIN")
+        if not app.vert:
+            raise SystemExit("Mangler adressen. Sett RADGIVER_VERT, for eksempel min-app.example.com")
+        app.innlogging = sky.Innlogging(db, os.environ.pop("RADGIVER_PASSORD", ""))
+        app.push = sky.Push(db, app.vert)
     try:
-        s = Tjener(("127.0.0.1", v.port), lag_handler(app, v.port))
+        s = Tjener((adresse, v.port), lag_handler(app, v.port))
     except OSError:
         print(f"Port {v.port} er i bruk. Appen kjører trolig allerede.")
         if not v.uten_nettleser:
@@ -334,9 +393,10 @@ def main():
                 app.oppdater()
             except Exception as e:
                 print("Oppdatering feilet:", e)
+            db.sikkerhetskopi()
             time.sleep(3600)
     threading.Thread(target=jevnlig, daemon=True).start()
-    print(f"Åpne http://127.0.0.1:{v.port}  (Ctrl+C avslutter)")
+    print(f"Kjører på https://{app.vert}" if v.server else f"Åpne http://127.0.0.1:{v.port}  (Ctrl+C avslutter)")
     if not v.uten_nettleser:
         webbrowser.open(f"http://127.0.0.1:{v.port}")
     try:

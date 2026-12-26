@@ -22,6 +22,7 @@ async function api(sti, data) {
   try {
     r = await fetch("/api/" + sti, data === undefined ? {} : {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify(data)});
   } catch { throw Error("Appen svarer ikke. Start den på nytt"); }
+  if (r.status === 401) { location.replace("/login"); throw Error("Logg inn på nytt"); }
   const j = await r.json();
   if (!r.ok) throw Error(j.feil);
   return j;
@@ -176,7 +177,8 @@ function tegnRapport() {
   $("gjor").replaceChildren(el("h2", {}, "Å gjøre nå"), gjor.length ? el("ul", {}, ...gjor.map(g => el("li", {}, g))) : el("p", {class: "sub"}, "Ingenting."));
   $("varselliste").replaceChildren(...(R.varsler.length ? R.varsler.slice(0, 12).map(v => el("li", {class: v.viktig ? "neg" : ""}, (v.viktig ? "⚠ " : "") + v.tekst, el("small", {}, dag(v.dato)))) : [el("li", {class: "sub"}, "Ingen varsler ennå")]));
   $("uker").replaceChildren(...(R.rapporter.length ? R.rapporter.slice(0, 12).map((x, i) => el("button", {"aria-current": i === valgt, onclick: () => { valgt = i; tegn(); }}, `Uke ${x.uke}, ${x.aar}`)) : [el("p", {class: "sub"}, "–")]));
-  $("drift").replaceChildren(R.autostart == null ? el("p", {class: "sub"}, "Automatisk start støttes bare på Windows.") : el("button", {onclick: TASTER.t[1]}, el("kbd", {}, "T"), R.autostart ? " Slå av automatisk start" : " Start sammen med Windows"),
+  if (R.server) $("drift").replaceChildren(...(R.pushnokkel ? [el("button", {onclick: slaaPaaPush}, "Få varsler på denne enheten")] : []), el("button", {onclick: async () => { await api("loggut", {}).catch(() => {}); location.replace("/login"); }}, "Logg ut"));
+  else $("drift").replaceChildren(R.autostart == null ? el("p", {class: "sub"}, "Automatisk start støttes bare på Windows.") : el("button", {onclick: TASTER.t[1]}, el("kbd", {}, "T"), R.autostart ? " Slå av automatisk start" : " Start sammen med Windows"),
     el("button", {onclick: async () => { try { await api("stopp", {}); vink("Appen er stoppet. Start den med start.bat"); } catch (e) { vink(e.message, "feil"); } }}, "Stopp appen"));
   if (!r) return $("ukesrapport").replaceChildren(el("p", {}, "Den første ukesrapporten kommer når første hele uke er ferdig, 2. januar 2027."));
   const e = r.egen, u = [el("h2", {}, `Uke ${r.uke}, ${dag(r.fra)} til ${dag(r.til)}`)];
@@ -225,6 +227,17 @@ async function lagre() {
 }
 const utbytte = godkjenn => { const u = S.utbytteforslag[0]; if (u) gjor(() => api("utbytte", {ticker: u.ticker, exdato: u.exdato, godkjenn}), godkjenn ? "Utbytte bokført. U angrer" : "Utbytte avvist"); };
 const endreUtbytte = () => { const u = S.utbytteforslag[0]; if (u) skriv(`utb ${u.ticker} ${String(u.belop).replace(".", ",")} ${u.dato}`); };
+async function slaaPaaPush() {
+  try {
+    if (!("serviceWorker" in navigator) || !("PushManager" in window)) throw Error("Legg appen til på Hjem-skjermen og åpne den derfra først");
+    if (await Notification.requestPermission() !== "granted") throw Error("Varsler er ikke tillatt. Slå dem på i telefonens innstillinger");
+    await navigator.serviceWorker.register("/sw.js");
+    const reg = await navigator.serviceWorker.ready;
+    const b = atob(R.pushnokkel.replace(/-/g, "+").replace(/_/g, "/"));
+    const a = await reg.pushManager.subscribe({userVisibleOnly: true, applicationServerKey: Uint8Array.from(b, c => c.charCodeAt(0))});
+    await api("push", a.toJSON()); vink("Varsler er slått på");
+  } catch (e) { vink(e.message, "feil"); }
+}
 function slett(r) {
   if (slettId !== r.id) { slettId = r.id; return vink(`Trykk igjen for å slette ${TYPE[r.type].toLowerCase()} ${r.ticker || ""} ${dag(r.dato)}`, "varsel"); }
   slettId = null; return gjor(() => api("slett", {id: r.id}), "Slettet");
@@ -300,6 +313,7 @@ window.addEventListener("resize", () => S && tegn());
 vink(HINT);
 (async () => {
   try { await last(); } catch (e) { return vink(e.message, "feil"); }
+  if (VIS.includes(location.hash.slice(1))) bytt(location.hash.slice(1));
   if (!S.transaksjoner.length) skriv("innskudd 100000");
   setInterval(() => last().catch(() => {}), S.kursdato ? 300000 : 5000);
 })();

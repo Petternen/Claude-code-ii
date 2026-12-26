@@ -25,7 +25,24 @@ Første gang står `innskudd 100000` klart. Trykk Enter. Trykk `?` for alle tast
 Viser hva som må kjøpes og selges for å følge valgt strategi. `G` godkjenner og kopierer ticker, `G` igjen bokfører, `A` avviser.
 Listen er merket som utkast til strategien har bestått kravene i `PLAN.md`. Appen sender aldri ordre til banken.
 
-## Mobil
+## På nett, uavhengig av PC-en
+
+Appen kan kjøre på en skyserver med innlogging og pushvarsler. `Dockerfile` ligger klar. Eksempel med Railway:
+
+1. Logg inn på railway.com med GitHub og lag et nytt prosjekt fra dette repoet.
+2. Koble et volum til tjenesten med mount path `/data` (uten mellomrom).
+3. Lag et offentlig domene for tjenesten.
+4. Legg inn variablene:
+   - `RADGIVER_PASSORD`: minst 14 tegn, brukes bare her
+   - `RADGIVER_VERT`: domenet uten `https://`
+5. Start tjenesten på nytt, åpne domenet på telefonen og logg inn.
+6. Velg «Legg til på Hjem-skjerm», åpne appen derfra, gå til Rapport og trykk «Få varsler på denne enheten».
+
+Serveren starter ikke uten passord, adresse og volum. Bytter du passord, logges alle enheter ut.
+Flytte data: last ned CSV under Transaksjoner på PC-en, og lim innholdet inn i skrivefeltet på nett.
+Bruk bare én av dem etterpå, de synkroniseres ikke.
+
+## Mobil via PC-en (Tailscale)
 
 Appen kjører på PC-en, og telefonen kobler seg til privat gjennom Tailscale. PC-en må være på.
 
